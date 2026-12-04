@@ -6,7 +6,7 @@ Sorcerer's Stone*, made by me with my own tools and xbox console.
 Features beyond the original: resolutions up to 4K with MSAA/SMAA and anisotropic filtering, true 16:9
 (widened 3D, 2D kept in shape), windowed/borderless/fullscreen, keyboard and mouse with rebinding, controller
 remapping, deadzones and vibration strength, keyboard button prompts, a free camera that tilts up and down,
-colour-blind correction filters, a 30 fps cap or unlocked frame rate, and "PC Settings" and "Quit To Desktop" in
+colour-blind correction filters, a 30/60 fps cap or unlocked frame rate, and "PC Settings" and "Quit To Desktop" in
 the game's menus.
 
 **This repository contains no game content.** To play or build it you need the files from your own copy of the
