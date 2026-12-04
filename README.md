@@ -14,10 +14,23 @@ Xbox disc. The build regenerates the recompiled code from your `default.xbe`.
 
 ## Building & Playing
 
-Download from the releases or download the repository, build the executables and put your disc's files or the .xiso in a `game` folder beside the executables and start
-`hpps_launcher.exe`. Requirements, controls and every option are in building.md.
+Download the executables from the releases or download the repository, build the executables and put your disc's files or the .xiso in a `game` folder beside the executable and start
+`hpps_launcher.exe` or `HPPS-***-x86_64.AppImage`. Requirements, controls and every option are in building.md.
 
 ## Credits and licences
+
+The port is my own work, © 2026 MiddleDucky, apart from:
+
+* **The game:** code translated from the original executable belongs to its rights holders. No game files
+  included. Not affiliated with Microsoft, Warner Bros. or EA.
+* **Libraries:** Dear ImGui, RmlUi, SMAA, AMD FSR 1, Vulkan headers (MIT); FreeType (FTL); SDL 3 (zlib);
+  OpenAL Soft and glibc (LGPL 2.1+); GCC/MinGW runtimes; Magic School One font.
+
+Full licence texts are in each release's `licenses/` folder.
+
+## Thanks
+
+To my beloved Xbox, which kept me company all these years and helped me build this tool from the ground up. 
 
 *Harry Potter* and all related names and artwork are trademarks of and © Warner Bros. Entertainment Inc. The game
 is © Electronic Arts. This is an unofficial fan project, not affiliated with or endorsed by Warner Bros.,
