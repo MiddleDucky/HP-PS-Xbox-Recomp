@@ -32,7 +32,7 @@ Full licence texts are in each release's `licenses/` folder.
 
 To my beloved Xbox, which kept me company all these years and helped me build this tool from the ground up. 
 
-To the community that throughout all these years have made many all the console information accessible that helped build this.
+To the community that throughout all these years have made all the relevant information accessible that helped build this.
 
 *Harry Potter* and all related names and artwork are trademarks of and © Warner Bros. Entertainment Inc. The game
 is © Electronic Arts. This is an unofficial fan project, not affiliated with or endorsed by Warner Bros.,
