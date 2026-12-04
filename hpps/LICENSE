@@ -1,0 +1,39 @@
+MIT License
+
+Copyright (c) 2026 MiddleDucky
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+This MIT licence covers the port's own code: the game-specific fixes and
+enhancements, the launcher, the settings and F10 pages, and xfront.
+
+The rest of this release keeps its own licence:
+  - xbe_lifter, the recompiler, runtime and toolkit the game program runs on
+    (the CPU and kernel layer, xgpu, xapu, the settings store, the pad
+    layer): all rights reserved (xbe_lifter-LICENSE.txt)
+  - the third-party libraries, shaders and font listed in NOTICE.txt, each
+    under the licence named there
+
+This licence grants nothing in Harry Potter and the Philosopher's Stone or any
+other third-party property. No game data is included: you need your own copy
+of the original Xbox disc. The game program contains code mechanically
+translated from the original game's executable; that code is not covered by
+this licence or any other licence in this folder, and remains the property of
+its rights holders.

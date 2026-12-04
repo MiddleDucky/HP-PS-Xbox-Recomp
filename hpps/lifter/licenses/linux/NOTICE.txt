@@ -1,0 +1,53 @@
+HARRY POTTER AND THE PHILOSOPHER'S STONE - PC PORT (Linux AppImage)
+Third-party notices
+============================================================
+
+This package contains no game files. The port's own code is MIT licensed
+(LICENSE.txt), which also explains what that licence does not cover. The
+recompiler, runtime and toolkit the game runs on, xbe_lifter, is all rights
+reserved (xbe_lifter-LICENSE.txt). Every other part keeps its own licence,
+listed below with the file holding its text.
+
+Built into the programs (hpps_launcher, hpps, hpps_pal / hpps_ntsc)
+-------------------------------------------------------------------
+  xbe_lifter runtime and toolkit (xgpu, xapu, settings, pad), MiddleDucky
+                                 all rights reserved     xbe_lifter-LICENSE.txt
+  Dear ImGui 1.91.0, Omar Cornut                   MIT   DearImGui-MIT.txt
+  RmlUi, Michael R. P. Ragazzon and contributors   MIT   RmlUi-MIT.txt
+  FreeType 2.14.3, The FreeType Project            FTL   FreeType-FTL.txt
+      Portions of this software are copyright (c) 2025 The FreeType
+      Project (www.freetype.org). All rights reserved.
+  SMAA, Jimenez, Echevarria, Masia, Navarro,
+      Gutierrez                                    MIT   SMAA-MIT.txt
+  AMD FidelityFX Super Resolution 1 (FSR 1)        MIT   AMD-FidelityFX-FSR1-MIT.txt
+  Vulkan headers, The Khronos Group                MIT   Khronos-Vulkan-Headers-MIT.txt
+  Magic School One font (launcher title), FontMesa free  MagicSchool-font.txt
+
+Shipped as separate libraries inside the AppImage (copied to bin/lib/)
+----------------------------------------------------------------------
+  libSDL3.so.0   SDL 3.4.20, Sam Lantinga and contributors
+                 zlib licence, SDL3-zlib.txt
+                 source: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20
+
+  ld.so, libc.so.6, libm.so.6, libmvec.so.1, libdl.so.2, libpthread.so.0,
+  librt.so.1, libresolv.so.2, libutil.so.1
+                 The GNU C Library (glibc) 2.44, Free Software Foundation
+                 GNU LGPL 2.1 or later, LGPL-2.1.txt
+                 Unmodified, as built by Arch Linux (glibc 2.44+r78+gfcfb867c58ab)
+                 source: https://sourceware.org/git/?p=glibc.git;a=commit;h=fcfb867c58ab
+                         https://ftp.gnu.org/gnu/glibc/
+                 They are ordinary shared libraries: bin/lib/ can be given other
+                 builds of them, including ones made from modified source.
+
+  libstdc++.so.6, libgcc_s.so.1
+                 GCC 16.2.1 runtime libraries, Free Software Foundation
+                 GNU GPL 3 with the GCC Runtime Library Exception,
+                 GPL-3.0.txt and GCC-Runtime-Library-Exception.txt
+                 Unmodified, as built by Arch Linux (gcc 16.2.1+r23+gd564253eb6c8)
+                 source: https://gcc.gnu.org/git/  (https://gcc.gnu.org)
+
+  OpenAL Soft is not included: the game uses the system's libopenal.so.1.
+
+The AppImage itself
+-------------------
+  The AppImage type 2 runtime, AppImage project    MIT   AppImage-runtime-MIT.txt

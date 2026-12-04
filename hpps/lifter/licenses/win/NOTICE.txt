@@ -1,0 +1,41 @@
+HARRY POTTER AND THE PHILOSOPHER'S STONE - PC PORT (Windows)
+Third-party notices
+============================================================
+
+This package contains no game files. The port's own code is MIT licensed
+(LICENSE.txt), which also explains what that licence does not cover. The
+recompiler, runtime and toolkit the game runs on, xbe_lifter, is all rights
+reserved (xbe_lifter-LICENSE.txt). Every other part keeps its own licence,
+listed below with the file holding its text.
+
+Built into the programs (hpps_launcher.exe, bin\hpps*.exe)
+----------------------------------------------------------
+  xbe_lifter runtime and toolkit (xgpu, xapu, settings, pad), MiddleDucky
+                                 all rights reserved     xbe_lifter-LICENSE.txt
+  Dear ImGui 1.91.0, Omar Cornut                   MIT   DearImGui-MIT.txt
+  RmlUi, Michael R. P. Ragazzon and contributors   MIT   RmlUi-MIT.txt
+  FreeType 2.14.3, The FreeType Project            FTL   FreeType-FTL.txt
+      Portions of this software are copyright (c) 2025 The FreeType
+      Project (www.freetype.org). All rights reserved.
+  SMAA, Jimenez, Echevarria, Masia, Navarro,
+      Gutierrez                                    MIT   SMAA-MIT.txt
+  AMD FidelityFX Super Resolution 1 (FSR 1)        MIT   AMD-FidelityFX-FSR1-MIT.txt
+  Vulkan headers, The Khronos Group                MIT   Khronos-Vulkan-Headers-MIT.txt
+  Magic School One font (launcher title), FontMesa free  MagicSchool-font.txt
+  MinGW-w64 runtime and winpthreads                see   MinGW-w64-runtime.txt
+  GCC runtime libraries (libgcc, libstdc++), linked statically under the
+      GCC Runtime Library Exception                      GCC-Runtime-Library-Exception.txt
+
+Shipped as separate libraries in bin\
+-------------------------------------
+  SDL3.dll       SDL 3.4.20, Sam Lantinga and contributors
+                 zlib licence, SDL3-zlib.txt
+                 source: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20
+
+  soft_oal.dll   OpenAL Soft 1.25.2, Chris Robinson and contributors
+                 GNU LGPL 2.1 or later, LGPL-2.1.txt
+                 The unmodified Windows build from https://openal-soft.org
+                 source: https://github.com/kcat/openal-soft/tree/1.25.2
+                 The game loads it at run time: you may replace bin\soft_oal.dll
+                 with any other build of OpenAL Soft, including one you made
+                 from modified source.

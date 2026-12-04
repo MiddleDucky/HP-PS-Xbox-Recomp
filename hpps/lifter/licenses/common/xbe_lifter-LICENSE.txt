@@ -1,0 +1,37 @@
+xbe_lifter - all rights reserved
+================================
+
+Copyright (c) 2026 MiddleDucky. All rights reserved.
+
+xbe_lifter is the static recompiler, runtime and toolkit this port runs on:
+the lifter that translates the game's Xbox executable; the runtime built into
+the game program (its CPU support, the Xbox kernel layer, memory, threads,
+devices, logging and crash reports); and the toolkit built in with it (xgpu,
+the Vulkan graphics chip; xapu, the sound chip, with host_audio; the settings
+store; the pad and xapi_pad controller layers).
+
+No permission is given to copy, modify, merge, translate, publish,
+distribute, sublicense or sell it, or any work based on it, in whole or in
+part, without the copyright holder's prior written permission; nor to
+decompile, disassemble or otherwise reverse engineer it, except as far as the
+law applicable to you allows despite this term.
+
+The compiled lifter, runtime and toolkit are part of this port's programs and
+of its source release, which carries them prebuilt (the lifter program, its
+libraries and the headers the port's code includes) so that the port can be
+built. You may use them only to build and run this port, and pass this release
+on unmodified and free of charge, as a whole, with this file and the other
+licence texts beside it. Taking the lifter, runtime or toolkit out of it for
+any other use is not permitted.
+
+Not covered by this licence, and under their own licences instead: the
+third-party components listed in NOTICE.txt (among them SMAA and AMD
+FidelityFX Super Resolution 1, compiled into xgpu).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

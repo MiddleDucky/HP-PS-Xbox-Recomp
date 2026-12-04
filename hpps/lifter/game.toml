@@ -1,0 +1,121 @@
+thread_local = ["0x35ABE1"]
+
+[front]
+"0x0019D860" = 6
+"0x001960C0" = 1
+"0x00196140" = 1
+"0x00194CE0" = 1
+"0x00193490" = 0
+"0x00195D90" = 2
+"0x00195CD0" = 1
+"0x001960A0" = 0
+"0x00195BB0" = 0
+"0x00196040" = 0
+"0x00195F00" = 2
+"0x00196050" = 1
+"0x00192090" = 0
+"0x00192170" = 0
+"0x00195B90" = 1
+"0x00192060" = 1
+"0x00191E40" = 2
+"0x00192070" = 1
+"0x001920C0" = 1
+"0x00192110" = 1
+"0x00193500" = 2
+"0x00192270" = 1
+"0x00192340" = 2
+"0x001925C0" = 1
+"0x00192BC0" = 0
+"0x00192BE0" = 0
+"0x0019E390" = 1
+"0x00194EC0" = 6
+"0x00192890" = 5
+"0x00192C00" = 1
+"0x001935E0" = 3
+"0x001938E0" = 2
+"0x00190750" = 0
+"0x00190780" = 2
+"0x00190D60" = 1
+"0x00190FC0" = 2
+"0x001910D0" = 3
+"0x00191140" = 2
+"0x00191180" = 2
+"0x001911C0" = 3
+"0x00191ED0" = 2
+"0x00192020" = 1
+"0x00193250" = 2
+"0x00193400" = 2
+"0x001944D0" = 3
+"0x001948B0" = 1
+"0x00194560" = 2
+"0x001945C0" = 2
+"0x00194660" = 1
+"0x001952B0" = 2
+"0x00195300" = 1
+"0x00195500" = 3
+"0x00193EA0" = 3
+"0x00193F40" = 3
+"0x00193D30" = 4
+"0x001941E0" = 1
+"0x00194220" = 0
+"0x001941A0" = 3
+"0x00190720" = 1
+"0x00190F70" = 1
+"0x00190AD0" = 1
+"0x00190E40" = 1
+"0x00190E90" = 1
+"0x00190EF0" = 1
+"0x00190BD0" = 1
+"0x001919A0" = 1
+"0x00191A30" = 1
+"0x00191AC0" = 1
+"0x00190B90" = 1
+"0x00190B20" = 1
+"0x00190C10" = 1
+"0x00190DE0" = 1
+"0x00190A50" = 1
+"0x00191D00" = 1
+"0x00191D80" = 1
+"0x00191CD0" = 1
+"0x00191CA0" = 1
+"0x00190A90" = 1
+"0x00190C70" = 1
+"0x00191DD0" = 1
+"0x00190CE0" = 1
+"0x00191B30" = 1
+"0x00191B60" = 1
+"0x00191BD0" = 1
+"0x00191C40" = 1
+"0x00191C60" = 1
+"0x00191C80" = 1
+"0x00198370" = 6
+"0x00192E30" = 2
+"0x001930F0" = 2
+
+[hle]
+sources = [
+    "../port/src/hle_input.c",
+    "../port/src/hle_video.c",
+    "../port/src/hle_frontend.c",
+    "../port/src/hle_camera.c",
+    "../port/src/hle_anim.c",
+    "../port/src/hle_debug.c",
+    "../port/src/hle_trainer.c",
+    "../port/src/hle_collision.c",
+    "../port/src/hle_math.c",
+]
+
+[probes]
+"0x14DE01" = "hpps_ScriptCommand(ecx, edi, esp + 0x1C)"
+"0x1F7B5" = "hpps_VolumeFloorBefore(0x356BCC)"
+"0x1F7BD" = "hpps_VolumeFloorAfter(0x356BCC)"
+"0x1F83D" = "hpps_VolumeFloorBefore(0x356BC8)"
+"0x1F845" = "hpps_VolumeFloorAfter(0x356BC8)"
+"0x1F8C5" = "hpps_VolumeFloorBefore(0x356BC4)"
+"0x1F8CD" = "hpps_VolumeFloorAfter(0x356BC4)"
+"0x30D9F" = "hpps_VolumeFloorBefore(0x356BCC)"
+"0x30DA7" = "hpps_VolumeFloorAfter(0x356BCC)"
+"0x30E11" = "hpps_VolumeFloorBefore(0x356BC4)"
+"0x30E19" = "hpps_VolumeFloorAfter(0x356BC4)"
+"0x30E7B" = "hpps_VolumeFloorBefore(0x356BC8)"
+"0x30E83" = "hpps_VolumeFloorAfter(0x356BC8)"
