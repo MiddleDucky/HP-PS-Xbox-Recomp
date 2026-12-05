@@ -30,7 +30,7 @@ Full licence texts are in each release's `licenses/` folder.
 
 ## Thanks
 
-To my beloved Xbox, which kept me company all these years and helped me build this tool from the ground up. 
+To my beloved Xbox, which kept me company all these years and helped me build this port from the ground up. 
 
 To the community that throughout all these years have made all the relevant information accessible that helped build this.
 
