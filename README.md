@@ -19,7 +19,7 @@ Download the executables from the releases or download the repository, build the
 
 ## Credits and licences
 
-The port is my own work, © 2026 MiddleDucky, apart from:
+The port is my own work using my xbox and tools I've built like xbe lifter, apu_oracle and xrec, apart from:
 
 * **The game:** code translated from the original executable belongs to its rights holders. No game files
   included. Not affiliated with Microsoft, Warner Bros. or EA.
