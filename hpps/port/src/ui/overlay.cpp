@@ -26,6 +26,10 @@ extern "C" void xbox_FramebufferWindowSetMsgHook(int (*fn)(void*, unsigned, uint
 extern "C" int app_PromptsKbm(void);
 extern "C" const char* app_ButtonKeyLabel(int pad_input);
 
+extern "C" void front_cursor_custom(int on) __attribute__((weak));
+extern "C" int xgpu_frame_to_window(float fx, float fy, float* wx, float* wy) __attribute__((weak));
+extern "C" int hpps_MenuScroll(int* up, int* down, float* fx, float* fy);
+
 namespace ui {
 bool F10Ready();
 void F10Message(unsigned msg, uintptr_t wp, intptr_t lp);
@@ -109,6 +113,26 @@ void DrawSkipHint() {
     dl->AddText(words, text_size, at, IM_COL32(222, 172, 60, alpha(255)), text);
 }
 
+void DrawScrollArrows() {
+    int up = 0, down = 0;
+    float fx = 0, fy = 0, wx = 0, wy = 0;
+    if (!xgpu_frame_to_window || !hpps_MenuScroll(&up, &down, &fx, &fy) || !xgpu_frame_to_window(fx, fy, &wx, &wy))
+        return;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const float h = ImGui::GetIO().DisplaySize.y, a = std::max(7.0f, h * 0.011f);
+    const ImU32 on = IM_COL32(235, 240, 255, 235), off = IM_COL32(60, 100, 170, 110), rim = IM_COL32(0, 0, 0, 150);
+    const ImVec2 u0(wx - 3.2f * a, wy), d0(wx - 0.8f * a, wy);
+    auto tri = [&](ImVec2 c, bool point_up, ImU32 col) {
+        const float k = point_up ? -1.0f : 1.0f;
+        const ImVec2 p1(c.x, c.y + k * a * 0.9f), p2(c.x - a, c.y - k * a * 0.7f), p3(c.x + a, c.y - k * a * 0.7f);
+        dl->AddTriangleFilled(ImVec2(p1.x + 1.5f, p1.y + 1.5f), ImVec2(p2.x + 1.5f, p2.y + 1.5f),
+                              ImVec2(p3.x + 1.5f, p3.y + 1.5f), rim);
+        dl->AddTriangleFilled(p1, p2, p3, col);
+    };
+    tri(u0, true, up ? on : off);
+    tri(d0, false, down ? on : off);
+}
+
 void DrawNotes() {
     const char* text = nullptr;
     char pace[32];
@@ -131,9 +155,13 @@ bool Repeat(intptr_t lp) { return (lp & (1 << 30)) != 0; }
 int MsgHook(void* hwnd, unsigned msg, uintptr_t wp, intptr_t lp) {
     InputMessage(hwnd, msg, wp, lp);
     const bool open = g_open || g_start;
-    if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT && !open) {
-        SetCursor(nullptr);
-        return 1;
+    if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT) {
+        const bool wand = !open && MenuMouseOn();
+        if (front_cursor_custom) front_cursor_custom(wand ? 1 : 0);
+        if (!open && !wand) {
+            SetCursor(nullptr);
+            return 1;
+        }
     }
     if (Down(msg) && wp == VK_F10) {
         if (!Repeat(lp) && !g_start) ToggleMenu();
@@ -206,6 +234,7 @@ void DrawUi() {
     if (g_start) g_start = g_imgui_panel && g_imgui_panel(true);
     else if (g_open && !ui::F10Ready() && g_imgui_panel && !g_imgui_panel(false)) g_open = false;
     if (Get().fps_counter) DrawFps();
+    DrawScrollArrows();
     DrawSkipHint();
     DrawNotes();
 }

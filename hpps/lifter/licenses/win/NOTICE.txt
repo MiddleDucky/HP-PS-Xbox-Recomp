@@ -28,9 +28,9 @@ Built into the programs (hpps_launcher.exe, bin\hpps*.exe)
 
 Shipped as separate libraries in bin\
 -------------------------------------
-  SDL3.dll       SDL 3.4.20, Sam Lantinga and contributors
+  SDL3.dll       SDL 3.4.22, Sam Lantinga and contributors
                  zlib licence, SDL3-zlib.txt
-                 source: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20
+                 source: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22
 
   soft_oal.dll   OpenAL Soft 1.25.2, Chris Robinson and contributors
                  GNU LGPL 2.1 or later, LGPL-2.1.txt

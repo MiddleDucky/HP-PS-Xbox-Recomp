@@ -204,14 +204,73 @@ static void keep_in_view(const float f[3], const float p0[3])
     g_stopped++;
 }
 
+extern int hpps_CameraAutoCenter(void);
+static unsigned g_fol_ticks, g_fol_still_ticks, g_fol_held;
+static float g_fol_units, g_fol_turn_still, g_fol_turn_stick;
+static float cam_angle(const float c[3], const float f[3]) { return atan2f(c[0] - f[0], c[2] - f[2]) * 57.29578f; }
+static float angle_diff(float a, float b)
+{
+    float d = a - b;
+    while (d > 180.0f) d -= 360.0f;
+    while (d < -180.0f) d += 360.0f;
+    return d;
+}
+static void follow_report(const float f[3])
+{
+    static DWORD last;
+    DWORD now = GetTickCount();
+    if (now - last < 1000) return;
+    last = now;
+    float c[3] = {MEMF(CAM_POS), MEMF(CAM_POS + 4), MEMF(CAM_POS + 8)};
+    fprintf(stderr, "[CAMFOLLOW] %s: followed %u ticks, %.0f units with Harry | angle %.0f | turned %.0f deg in %u "
+            "ticks with the turn still, %.0f deg turning | swing behind him held %u ticks | Harry %.0f %.0f\n",
+            hpps_CameraAutoCenter() ? "off (the console's)" : "on", g_fol_ticks, g_fol_units, cam_angle(c, f),
+            g_fol_turn_still, g_fol_still_ticks, g_fol_turn_stick, g_fol_held, f[0], f[2]);
+    g_fol_ticks = g_fol_still_ticks = g_fol_held = 0;
+    g_fol_units = g_fol_turn_still = g_fol_turn_stick = 0;
+}
+int hpps_camera_hold_swing(void)
+{
+    if (hpps_CameraAutoCenter() || !camera_turnable() || MEM32(0x00320398u) == 0) return 0;
+    g_fol_held++;
+    return 1;
+}
+static void follow_harry(const float f[3])
+{
+    static float last[3];
+    static int have;
+    if (hpps_CameraAutoCenter() || !camera_turnable()) {
+        have = 0;
+        return;
+    }
+    float dx = f[0] - last[0], dz = f[2] - last[2];
+    if (have && dx * dx + dz * dz < 100.0f * 100.0f) {
+        MEMF(0x0031FA90u) += dx;
+        MEMF(0x0031FA98u) += dz;
+        if (dx != 0 || dz != 0) g_fol_ticks++, g_fol_units += sqrtf(dx * dx + dz * dz);
+    }
+    last[0] = f[0], last[1] = f[1], last[2] = f[2];
+    have = 1;
+}
+
 void sub_00016240(void)
 {
     float f[3] = {MEMF(CAM_FOCUS), MEMF(CAM_FOCUS + 4), MEMF(CAM_FOCUS + 8)};
     float p0[3] = {MEMF(CAM_POS), MEMF(CAM_POS + 4), MEMF(CAM_POS + 8)};
+    follow_harry(f);
     g_saw = hpps_CameraSlide() && camera_turnable() && !probe_line(f, p0);
     g_tick = 1;
+    const float a0 = cam_angle(p0, f);
+    const int still = MEMF(TURN_SPEED) == 0.0f;
     sub_00016240_gen();
     if (g_saw) keep_in_view(f, p0);
+    if (camera_turnable()) {
+        float c[3] = {MEMF(CAM_POS), MEMF(CAM_POS + 4), MEMF(CAM_POS + 8)};
+        const float d = fabsf(angle_diff(cam_angle(c, f), a0));
+        if (still) g_fol_turn_still += d, g_fol_still_ticks++;
+        else g_fol_turn_stick += d;
+        follow_report(f);
+    }
 }
 
 #define BLOCKED 0x0031FAE5u
@@ -553,8 +612,10 @@ void sub_00019950(void)
     free_look_step();
 }
 
+extern void hpps_FovFrame(void);
 void sub_00140330(void)
 {
+    hpps_FovFrame();
     if (free_look_ready() && MEM32(0x0031F5D0u) == 2 && GetTickCount64() - g_look_ms < 100) {
         uint32_t s_esp = g_esp, s_eax = g_eax, s_ebx = g_ebx, s_ecx = g_ecx, s_edx = g_edx, s_esi = g_esi,
                  s_edi = g_edi, s_ebp = g_ebp;

@@ -206,6 +206,7 @@ void game_settings(void) {
 #undef MS
 }
 
+extern void hpps_SoundWatchStart(void);
 void game_start(void) {
     uint32_t rate = rd32(0x0021BB68u);
     const char *e = getenv("RECOMP_TIMER_FIX");
@@ -216,5 +217,6 @@ void game_start(void) {
     xapu_set_fast_forward(app_SkipFast);
     xapu_set_mute(app_SkipMuted);
     hpps_TrainerInit();
+    hpps_SoundWatchStart();
     watch_arm();
 }

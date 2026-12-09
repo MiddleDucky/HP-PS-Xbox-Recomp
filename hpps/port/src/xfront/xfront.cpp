@@ -171,6 +171,9 @@ XgpuViewport ViewportOf() {
             sc(R32(d + kViewport + 12), my), RF(d + kViewport + 16), RF(d + kViewport + 20)};
 }
 
+thread_local uint32_t t_deep_fn = 0;
+#include "xfront_deep.h"
+
 XgpuDraw g_draw;
 
 void ProbeProgram(uint32_t handle, uint32_t ps) {
@@ -348,9 +351,21 @@ bool g_draw_up = false;
 void Draw(XgpuDraw& x) {
     if (!g_ready) return;
     if (x.vertex_shader & 1) BuildProgram(x);
+    const uint32_t dp = deep::On();
+    if (dp & (deep::kDraw | deep::kCheck)) deep::Draw(x, g_draw_up, t_deep_fn);
     if (!GameDraw(x)) {
+        if (dp & deep::kDraw) DLOG("[DRAW]     left out by the port's own rules (GameDraw)");
         g_n.skipped++;
         return;
+    }
+    {
+        static uint32_t handed = 0;
+        const uint32_t m = prompts::ModeNow();
+        if (m != handed) {
+            handed = m;
+            if (xf::rq::g_q.started) xf::rq::Run([m] { prompts::g_mode.store(m, std::memory_order_relaxed); });
+            else prompts::g_mode.store(m, std::memory_order_relaxed);
+        }
     }
     const int64_t t0 = Ticks();
     if (!xf::rq::g_q.started) {
@@ -694,6 +709,23 @@ void Pace() {
     while (int32_t(xbox_Nv2aVblankCount() - want) < 0) Sleep(1);
     g_last_vblank = xbox_Nv2aVblankCount();
 }
+thread_local bool t_pace_owed = false;
+thread_local uint64_t t_frame_owed = 0;
+void PaceSwap() {
+    if (!GamePaceAtFence()) { t_pace_owed = false; Pace(); return; }
+    if (t_pace_owed) Pace();
+    t_pace_owed = true;
+}
+void PaceFence() {
+    if (t_pace_owed) {
+        t_pace_owed = false;
+        Pace();
+    }
+    if (t_frame_owed) {
+        xf::rq::Wait(t_frame_owed, xf::rq::kWaitFrame);
+        t_frame_owed = 0;
+    }
+}
 
 struct RenderSize {
     uint32_t lines;
@@ -713,6 +745,7 @@ RenderSize RenderSizeFor(uint32_t fw, uint32_t fh, bool pillar) {
 }
 float g_scale_x = 0, g_scale_y = 0;
 
+extern "C" void hpps_FramePresented(void);
 void Present(uint32_t surface_hdr) {
     if (!g_ready) return;
     XgpuSurface f = SurfaceOf(surface_hdr);
@@ -747,6 +780,7 @@ void Present(uint32_t surface_hdr) {
         std::fprintf(stderr, "[XF] pillarbox %s (swap %u)\n", pillar ? "ON" : "off", g_swaps);
     }
     GameBeforePresent(f);
+    hpps_FramePresented();
     {
         static int vsync = -1;
         const int want = app::Get().vsync ? 1 : 0;
@@ -807,7 +841,12 @@ void Present(uint32_t surface_hdr) {
     const uint64_t ticket = xf::rq::Run([f, pillar] { xgpu_present(&f, pillar); });
 #endif
     Used(surface_hdr, ticket);
-    xf::rq::Wait(last_present, xf::rq::kWaitFrame);
+    if (GamePaceAtFence()) {
+        if (t_frame_owed) xf::rq::Wait(t_frame_owed, xf::rq::kWaitFrame);
+        t_frame_owed = last_present;
+    } else {
+        xf::rq::Wait(last_present, xf::rq::kWaitFrame);
+    }
     last_present = ticket;
     xbox_FramebufferWindowFlipped();
     const int64_t t1 = Ticks();
@@ -960,7 +999,7 @@ uint32_t Swap(uint32_t flags) {
 #endif
     const uint32_t vb_before = g_last_vblank;
     GameBeforeSwap();
-    Pace();
+    PaceSwap();
     const int64_t p_paced = Ticks();
     if (GameShowFrame()) Present(shown);
     {
@@ -1101,7 +1140,55 @@ extern "C" void xfront_native_layer(int on) {
 #endif
 }
 
+static thread_local void (*t_deep_gen)(void) = nullptr;
+static thread_local bool t_deep_gen_ran = false;
+static void DeepGen() {
+    void (*g)(void) = t_deep_gen;
+    t_deep_gen_ran = true;
+    g();
+}
+
+static int TryInner(uint32_t addr, void (*gen)(void), uint32_t nargs);
+
 extern "C" int xfront_try(uint32_t addr, void (*gen)(void), uint32_t nargs) {
+    const uint32_t dp = deep::On();
+    if (!dp) {
+        const int r = TryInner(addr, gen, nargs);
+        if (addr == kFnSwap) {
+            if (xdeep_frame) xdeep_frame();
+            deep::SyncXgpu();
+        }
+        return r;
+    }
+    if (!Active()) return 0;
+    deep::SyncXgpu();
+    const uint32_t saved_fn = t_deep_fn;
+    void (*saved_gen)(void) = t_deep_gen;
+    const bool saved_ran = t_deep_gen_ran;
+    t_deep_fn = addr, t_deep_gen = gen, t_deep_gen_ran = false;
+    if (dp & (deep::kPush | deep::kCheck)) {
+        char why[96];
+        std::snprintf(why, sizeof why, "before %s", deep::FnName(addr));
+        deep::Push(why);
+    }
+    deep::CallNote note{};
+    if (dp & deep::kD3d) note = deep::D3dEnter(addr, nargs);
+    const int r = TryInner(addr, DeepGen, nargs);
+    if (dp & deep::kD3d) {
+        if (r) deep::D3dLeave(note, !t_deep_gen_ran);
+        else DLOG("[D3D] f%u   (not answered: the game's own body runs)", deep::Frame());
+    }
+    if (dp & (deep::kPush | deep::kCheck)) {
+        char why[96];
+        std::snprintf(why, sizeof why, "written by %s", deep::FnName(addr));
+        deep::Push(why);
+    }
+    t_deep_fn = saved_fn, t_deep_gen = saved_gen, t_deep_gen_ran = saved_ran;
+    if (addr == kFnSwap && xdeep_frame) xdeep_frame();
+    return r;
+}
+
+static int TryInner(uint32_t addr, void (*gen)(void), uint32_t nargs) {
     if (!Active()) return 0;
     if (addr == kFnCreateDevice && !g_ready && !StartXgpu()) {
         g_active = 0;
@@ -1219,8 +1306,10 @@ extern "C" int xfront_try(uint32_t addr, void (*gen)(void), uint32_t nargs) {
         case kFnBlockUntilNotBusy:
             if (addr == kFnBlockOnResource || addr == kFnBlockOnResource2 || addr == kFnBlockUntilNotBusy)
                 WaitResource(Arg(0));
-            else if (addr == kFnBlockOnTime || addr == kFnBlockOnFence)
+            else if (addr == kFnBlockOnTime || addr == kFnBlockOnFence) {
+                if (addr == kFnBlockOnFence) PaceFence();
                 xf::rq::Wait(FenceTicket(Arg(0)), xf::rq::kWaitFence);
+            }
             else if (addr == kFnKickOffAndWait)
                 xf::rq::Finish();
             GpuCaughtUp();
@@ -1230,6 +1319,7 @@ extern "C" int xfront_try(uint32_t addr, void (*gen)(void), uint32_t nargs) {
             if (!r) GpuCaughtUp();
             break;
         case kFnIsFencePending:
+            PaceFence();
             r = xf::rq::Ran(FenceTicket(Arg(0))) ? 0 : 1;
             if (!r) GpuCaughtUp();
             break;
@@ -1261,4 +1351,10 @@ extern "C" int xfront_OverlayPresent(void) {
     return 1;
 }
 
+#if __has_include("xfront_wide.h")
 extern "C" int hpps_CutsceneBarsShown(void) { return GetTickCount64() - wide::g_bars_seen_ms.load() < 200; }
+extern "C" int hpps_CutsceneBarsDir(void) { return wide::g_bars_dir.load(); }
+extern "C" unsigned hpps_CutsceneBarsFor(void) {
+    return hpps_CutsceneBarsShown() ? (unsigned)(GetTickCount64() - wide::g_bars_from_ms.load()) : 0u;
+}
+#endif

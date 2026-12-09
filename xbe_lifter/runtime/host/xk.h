@@ -32,8 +32,10 @@ void xk_call_counted(uint32_t ordinal, uint32_t ret_addr);
 #define XK_CALL(ordinal, fn, pop)                                                         \
     do {                                                                                  \
         uint32_t ra_ = rd32(ctx->esp.d), ecx_ = ctx->ecx.d, edx_ = ctx->edx.d;            \
+        if (__builtin_expect(g_deep & 0x101u, 0)) xk_deep_pre(ctx, ordinal);              \
         if (XK_NOLOCK(ordinal)) {                                                         \
             fn(ctx);                                                                      \
+            if (__builtin_expect(g_deep & 1u, 0)) xk_deep_post(ctx, ordinal, ra_, 0, 0, 0);    \
             xk_call_counted(ordinal, ra_);                                                \
             ctx->esp.d += (pop);                                                          \
             break;                                                                        \

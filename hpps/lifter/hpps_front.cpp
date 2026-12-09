@@ -27,4 +27,4 @@ extern "C" void hpps_StackDumpTo(const char* path) {
 }
 
 #include "edition.h"
-extern "C" const char* front_game_title(void) { return HPPS_GAME_TITLE; }
+extern "C" const char* front_game_title(void) { return HPPS_GAME_TITLE " (Xbox Recomp)"; }

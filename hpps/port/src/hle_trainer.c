@@ -45,6 +45,7 @@ extern void sub_00152160(void);
 extern void sub_00146110(void);
 extern void sub_00025060(void);
 extern void sub_0014D1C0(void);
+extern void sub_00041D20(void);
 extern void hpps_StackDumpTo(const char *path);
 extern void hpps_RequestCapture(void);
 extern ptrdiff_t g_xbox_mem_offset;
@@ -529,6 +530,14 @@ static void autoplay(HppsTrainerShm *t, uint32_t level, uint32_t obj)
         else if (!strcmp(a->cmd, "level")) load_level_via_hub((uint32_t)atoi(a->arg));
         else if (!strcmp(a->cmd, "dump")) dump_memory(a->arg);
         else if (!strcmp(a->cmd, "script")) start_script(a->arg);
+        else if (!strcmp(a->cmd, "item")) {
+            char *s = a->arg, *e;
+            for (unsigned long id; (id = strtoul(s, &e, 0)), e != s; s = e) {
+                uint32_t arg = (uint32_t)id;
+                call_guest(sub_00041D20, 1, &arg);
+                fprintf(stderr, "[TRAINER] item %lu given\n", id);
+            }
+        }
         else if (!strcmp(a->cmd, "diffsweep") && hpps_DiffSweep) hpps_DiffSweep();
         else if (!strcmp(a->cmd, "captures") || !strcmp(a->cmd, "quitafter")) {
             static int started;
@@ -915,10 +924,56 @@ void sub_001521B0(void)
     sub_001521B0_gen();
 }
 
+extern int hpps_HealthBarEmpty(void);
+extern void sub_001522F0_gen(void);
+void sub_001522F0(void)
+{
+    float h = MEMF(kHealth);
+    int i = (int)h;
+    if (!hpps_HealthBarEmpty() || h <= 0.0f || i % kHealthBar || h == (float)i) {
+        sub_001522F0_gen();
+        return;
+    }
+    MEMF(kHealth) = (float)i;
+    sub_001522F0_gen();
+    if (MEMF(kHealth) == (float)i) MEMF(kHealth) = h;
+    static int told;
+    if (!told++)
+        fprintf(stderr, "[HEALTH] health %.6f drawn as %d (a bolt run down to a hair over empty was drawn full)\n",
+                h, i);
+}
+
 extern int hpps_JumpButton(void);
 static uint32_t hpps_JumpHeld(void)
 {
     return hpps_last_pad.bAnalogButtons[0] > 30;
+}
+
+extern int hpps_WalkCap(void);
+static uint32_t walk_cap(uint32_t ctrl, float *keep_x, float *keep_y, uint32_t *ax, uint32_t *ay)
+{
+    uint32_t tab = MEM32(0x356520), base;
+    if (tab < 0x80000000u || tab >= 0x84000000u) return 0;
+    base = MEM32(tab + 0x10);
+    if (base < 0x80000000u || base >= 0x84000000u) return 0;
+    uint32_t ix = MEM32(0x356C94), iy = MEM32(0x356C28);
+    if (ix >= 256 || iy >= 256) return 0;
+    *ax = base + 24u * ix;
+    *ay = base + 24u * iy;
+    float walk = MEMF(ctrl + 0x550C), run = MEMF(ctrl + 0x5510);
+    if (!(run > 0.05f && run < 1.0f)) return 0;
+    float x = MEMF(*ax), y = MEMF(*ay), len = sqrtf(x * x + y * y);
+    float cap = run - 0.02f;
+    if (cap < walk + 0.01f) cap = (walk + run) * 0.5f;
+    if (len <= cap) return 0;
+    *keep_x = x, *keep_y = y;
+    MEMF(*ax) = x * cap / len;
+    MEMF(*ay) = y * cap / len;
+    static unsigned lines;
+    if (lines++ < 20)
+        fprintf(stderr, "[WALK] push %.3f held to %.3f (Harry's walk start %.3f, run start %.3f)\n", len, cap, walk,
+                run);
+    return 1;
 }
 
 extern void sub_000854A0_gen(void);
@@ -936,7 +991,12 @@ void sub_000854A0(void)
     int gate = hpps_JumpButton() && !hpps_JumpHeld();
     uint8_t allowed = MEM8(0x33E139);
     if (gate) MEM8(0x33E139) = 0;
+    float keep_x = 0, keep_y = 0;
+    uint32_t ax = 0, ay = 0, wctrl = MEM32(g_esp + 8);
+    int capped = hpps_WalkCap() && wctrl >= 0x80000000u && wctrl < 0x84000000u &&
+                 walk_cap(wctrl, &keep_x, &keep_y, &ax, &ay);
     sub_000854A0_gen();
+    if (capped) MEMF(ax) = keep_x, MEMF(ay) = keep_y;
     if (gate) MEM8(0x33E139) = allowed;
     if (!watch || lines > 2000) return;
     uint32_t after = MEM32(ctrl + 0x2564);
@@ -1023,10 +1083,44 @@ static void step_check_log(const char *what, uint32_t ret, uint32_t want)
     fprintf(stderr, "[STEP] %s: %s at %.1f %.1f %.1f\n", what, ok ? "yes" : "NO (no step)", m ? MEMF(m + 0x30) : 0.0f,
             m ? MEMF(m + 0x34) : 0.0f, m ? MEMF(m + 0x38) : 0.0f);
 }
+extern int hpps_BroomLandHigher(void);
+enum { kBroomExtra = 200 };
+static int broom_ray(uint32_t ret)
+{
+    return ret == 0x0006AC93u || ret == 0x0006ACEEu || ret == 0x0006AD45u || ret == 0x0006AD91u;
+}
+static int vec_ok(uint32_t p) { return (p >= 0x00011000u && p < 0x04000000u) || guest_ptr(p); }
 void sub_0007ED20(void)
 {
     const uint32_t ret = MEM32(g_esp);
+    const uint32_t m = ARG(0), half = ARG(1);
+    const int broom = broom_ray(ret) && vec_ok(m) && vec_ok(half);
+    float c0 = 0, h0 = 0;
+    const int extend = broom && hpps_BroomLandHigher();
+    if (broom) c0 = MEMF(m + 0x34), h0 = MEMF(half + 4);
+    if (extend) {
+        MEMF(m + 0x34) = c0 - kBroomExtra * 0.5f;
+        MEMF(half + 4) = h0 + kBroomExtra * 0.5f;
+    }
     sub_0007ED20_gen();
+    if (extend) MEMF(m + 0x34) = c0, MEMF(half + 4) = h0;
+    if (broom) {
+        static ULONGLONG next;
+        static int group;
+        const ULONGLONG now = GetTickCount64();
+        if (ret == 0x0006AC93u) {
+            group = now >= next;
+            if (group) next = now + 500;
+        }
+        if (group) {
+            const uint32_t h = MEM32(0x3565B0u), node = guest_ptr(h) ? MEM32(h + 0x28) : 0;
+            const uint32_t hm = node ? current_matrix(node) : 0;
+            fprintf(stderr, "[BROOM] land ray %05X: y %.0f to %.0f%s (harry y %.0f) -> %s\n", ret, c0 + h0,
+                    extend ? c0 - h0 - kBroomExtra : c0 - h0, extend ? " (extended)" : "",
+                    hm ? MEMF(hm + 0x34) : 0.0f, g_eax & 0xFFu ? "hit" : "no hit");
+            if (ret == 0x0006AD91u) group = 0;
+        }
+    }
     step_check_log("check 1 (sub_0007ED20)", ret, 0x00092CC0u);
 }
 void sub_000812F0(void)
@@ -1048,4 +1142,36 @@ void sub_000812F0(void)
     g_eax = (g_eax & ~0xFFu) | 1u;
     since = 0;
     fprintf(stderr, "[STEP] the ledge step refused for 3 s at %.1f %.1f (the wand boxes' column): taken\n", x, z);
+}
+
+extern void sub_00071490_gen(void);
+void sub_00071490(void)
+{
+    const uint32_t h = ARG(0);
+    const uint32_t c = guest_ptr(h) ? MEM32(h + 0xDC) : 0;
+    if (!guest_ptr(c)) {
+        sub_00071490_gen();
+        return;
+    }
+    static uint32_t last_bits = 0xFFFFFFFFu;
+    static ULONGLONG next;
+    const int flying = (MEM32(c + 0x53B8) & 0x20) != 0;
+    sub_00071490_gen();
+    const uint32_t node = MEM32(h + 0x28);
+    float x = 0, y = 0, z = 0;
+    if (guest_ptr(node) && MEM32(node + 0x2C) <= 64) {
+        const uint32_t m = node + (MEM32(node + 0x2C) + 1) * 64u;
+        x = MEMF(m + 0x30), y = MEMF(m + 0x34), z = MEMF(m + 0x38);
+    }
+    const uint32_t bits = MEM32(c + 0x5448) & 0x18;
+    const float speed = MEMF(c + 0x53BC);
+    const ULONGLONG now = GetTickCount64();
+    const int landed = flying && !(MEM32(c + 0x53B8) & 0x20);
+    if (bits != last_bits || landed || (flying && now >= next)) {
+        fprintf(stderr, "[BROOM] %9.2f s %s: near-ground bit 8 %s, land prompt 0x10 %s, speed %.2f (lands under 0.10) | "
+                "harry %.0f %.0f %.0f level %u\n", now / 1000.0,
+                landed ? "LANDED" : bits != last_bits ? "change" : "flying", bits & 8 ? "ON" : "off",
+                bits & 0x10 ? "ON" : "off", speed, x, y, z, MEM32(0x356CC4));
+        last_bits = bits, next = now + 500;
+    }
 }

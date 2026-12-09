@@ -6,6 +6,8 @@ LIFTER=${LIFTER:-$(cd "$(dirname "$0")/../.." && pwd)/xbe_lifter}
 TOOLKIT=${TOOLKIT:-$LIFTER/toolkit}
 OUT=${1:-$HERE/build}
 mkdir -p "$OUT"
+PREFIX_MAP="-ffile-prefix-map=$ROOT/= -ffile-prefix-map=$(dirname "$LIFTER")/="
+export CC="${CC:-gcc} $PREFIX_MAP" CXX="${CXX:-g++} $PREFIX_MAP"
 xbe_title() { python3 -c 'import struct,sys
 d=open(sys.argv[1],"rb").read(); b=struct.unpack_from("<I",d,0x104)[0]; c=struct.unpack_from("<I",d,0x118)[0]-b
 print(d[c+0xC:c+0xC+80].decode("utf-16-le").split("\0")[0])' "$1" 2>/dev/null; }

@@ -25,6 +25,7 @@ namespace {
 const char* const kDisplayNames[] = {"windowed", "borderless", "fullscreen"};
 const char* const kAspectNames[] = {"4:3", "16:9", "stretch"};
 const char* const kColorBlindNames[] = {"off", "protanopia", "deuteranopia", "tritanopia"};
+const char* const kPadIconNames[] = {"xbox", "xbox_one", "playstation", "switch"};
 #if HPPS_NTSC
 const char* const kLanguageNames[] = {"english", "spanish"};
 constexpr uint32_t kLanguages = 2;
@@ -97,7 +98,8 @@ const setting kOptions[] = {
      "the language the game starts in: 'english', 'french', 'german', 'spanish', 'italian', 'dutch' or 'swedish' "
      "(the NTSC-US disc: 'english' or 'spanish'); takes a restart"},
     {"speakers", "RECOMP_SPEAKERS", SETTING_U32, FIELD(speakers), 2, 6, nullptr, 0,
-     "2 stereo, 6 5.1 upmixed (the game is stereo on the console; 5.1 has OpenAL upmix it to the six speakers; RECOMP_UPMIX=0 turns that off); takes a restart"},
+     "no effect: the game is stereo only (its own code sets DirectSound to stereo, 0x148D00, and never reads the "
+     "console's audio setting), so 2 and 6 sound the same; kept so older settings files still load"},
     {"colorblind", nullptr, SETTING_NAME, FIELD(colorblind), 0, 0, kColorBlindNames, 4,
      "colour-blind correction over the finished frame: 'off', 'protanopia', 'deuteranopia' or 'tritanopia'"},
     {"colorblind_strength", nullptr, SETTING_U32, FIELD(colorblind_strength), 0, 100, nullptr, 0, "0 to 100 %"},
@@ -108,6 +110,17 @@ const setting kOptions[] = {
      "enhanced free look: White starts the first-person look and White again stops it, and the look turns with the "
      "stick (or mouse) and stays where it is left, all the way round; false: as the console, held on White, "
      "following the stick up to 40 degrees and springing back"},
+    {"camera_auto_center", "RECOMP_CAMERA_AUTO_CENTER", SETTING_BOOL, FIELD(camera_auto_center), 0, 0, nullptr, 0,
+     "the chase camera swings round behind Harry as he runs across the view, as the console's; false: it moves with "
+     "him and stays at the angle the stick left it, only its distance kept"},
+    {"show_hints", "RECOMP_SHOW_HINTS", SETTING_BOOL, FIELD(show_hints), 0, 0, nullptr, 0,
+     "the game's hint boxes come up, as the console's; false: none opens (each still shows later when set back)"},
+    {"texture_pack", "RECOMP_TEXTURE_PACK", SETTING_BOOL, FIELD(texture_pack), 0, 0, nullptr, 0,
+     "texture packs: a PNG in textures/HPPS beside the game (any folder under it) named tex_<16 hex digits> as its "
+     "dumped original is drawn in that texture's place, any size; false: the game's own textures"},
+    {"texture_dump", "RECOMP_TEXTURE_DUMP", SETTING_BOOL, FIELD(texture_dump), 0, 0, nullptr, 0,
+     "each texture the game uploads is written once to textures/dump/HPPS as tex_<hash>_<w>x<h>_<format>.png, the "
+     "names a texture pack uses (the hash is of the texture's own bytes: the same on PAL and NTSC)"},
     {"wide_menus", "RECOMP_WIDE_MENUS", SETTING_BOOL, FIELD(wide_menus), 0, 0, nullptr, 0,
      "in 16:9 the title's menu pictures, its moving background and the loading screens fill the width, zoomed with "
      "their shape kept (the top and bottom cut); false: all of them 4:3 between bars"},
@@ -120,8 +133,26 @@ const setting kOptions[] = {
     {"jump_button", "RECOMP_JUMP_BUTTON", SETTING_BOOL, FIELD(jump_button), 0, 0, nullptr, 0,
      "Harry's running jump only while A is held (a press while running jumps); false: as the console, he jumps by "
      "himself when running fast; the jumps a level places stay automatic either way"},
+    {"menu_mouse", "RECOMP_MENU_MOUSE", SETTING_BOOL, FIELD(menu_mouse), 0, 0, nullptr, 0,
+     "in the game's menus and the inventory the mouse works them: the wheel moves up and down, the left button is A, "
+     "the right B, the middle Start (their own bindings rest there); false: the mouse buttons keep their bindings"},
+    {"pause_hover_sound", "RECOMP_PAUSE_HOVER_SOUND", SETTING_BOOL, FIELD(pause_hover_sound), 0, 0, nullptr, 0,
+     "the pause menu's move sound when the mouse pointer passes onto a row (the title's menus always play it); "
+     "false: silent there, the keys and the pad keep their sound"},
+    {"walk_sprint", "RECOMP_WALK_SPRINT", SETTING_BOOL, FIELD(walk_sprint), 0, 0, nullptr, 0,
+     "a full push of the stick walks Harry briskly; L3 (the left stick's click, or the key bound to LThumb) runs "
+     "until the stick is let go or L3 is pressed again, and the game no longer sees L3; false: as the console, a "
+     "full push runs"},
     {"full_heal_potion", "RECOMP_FULL_HEAL_POTION", SETTING_BOOL, FIELD(full_heal_potion), 0, 0, nullptr, 0,
      "a Wiggenweld potion fills every health bolt Harry has; false: as the console, one bolt"},
+    {"full_detail_students", "RECOMP_FULL_DETAIL_STUDENTS", SETTING_BOOL, FIELD(full_detail_students), 0, 0, nullptr, 0,
+     "students far off in the grounds are drawn as themselves at any distance; false: as the console, past 3000 units "
+     "one generic stand-in figure, past 8000 none"},
+    {"broom_land_higher", "RECOMP_BROOM_LAND_HIGHER", SETTING_BOOL, FIELD(broom_land_higher), 0, 0, nullptr, 0,
+     "the broom's land prompt (A to get off) comes on from 150 units higher; false: as the console, only very close "
+     "to the ground"},
+    {"fast_books", "RECOMP_FAST_BOOKS", SETTING_BOOL, FIELD(fast_books), 0, 0, nullptr, 0,
+     "the books (inventory, Folio Bruti, Folio Magi, spellbook, the Remembrall) open, close and turn their pages at 2.5 times the console's speed; false: as the console"},
     {"lake_clean", "RECOMP_LAKE_CLEAN", SETTING_BOOL, FIELD(lake_clean), 0, 0, nullptr, 0,
      "Enhancement (the console shows it too): the lake shows only what lies under its surface, in play and in the cutscenes: "
      "Harry (on the shore, or up the hill with the lake behind him), posts, the shore and the castle no longer show in "
@@ -129,6 +160,9 @@ const setting kOptions[] = {
      "false: as the console"},
     {"keyboard_mouse", nullptr, SETTING_BOOL, FIELD(kbm), 0, 0, nullptr, 0,
      "keyboard and mouse play as controller 1, alongside a pad (key names below; Mouse1-5 the mouse buttons)"},
+    {"pad_icons", nullptr, SETTING_NAME, FIELD(pad_icons), 0, 0, kPadIconNames, 4,
+     "the controller's button pictures: 'xbox' (the game's own), 'xbox_one' (Xbox One / Series), 'playstation' "
+     "(classic colours: cross, circle, square, triangle) or 'switch' (labelled by position: the game's A is Switch B)"},
     {"button_prompts", nullptr, SETTING_U32, FIELD(button_prompts), 0, 2, nullptr, 0,
      "the game's button pictures: 0 follow the device used last, 1 controller buttons, 2 the bound keys"},
     {"mouse_sensitivity", nullptr, SETTING_U32, FIELD(mouse_sensitivity), 1, 100, nullptr, 0, "1 to 100, the camera's speed with the mouse"},
@@ -254,6 +288,11 @@ const QolFix kQolFixes[] = {
     {"RECOMP_MIRROR_IDLE", &Settings::mirror_idle},         {"RECOMP_HOUSE_CUP_ROBES", &Settings::house_cup_robes},
     {"RECOMP_VOLUME_ZERO", &Settings::volume_zero},         {"RECOMP_A_LABEL_CENTRED", &Settings::a_label_centred},
     {"RECOMP_CALM_CROWD", &Settings::calm_crowd},           {"RECOMP_ANTIDOTE_RED", &Settings::antidote_red},
+    {"RECOMP_RESPAWN_FIX", &Settings::respawn_fix},         {"RECOMP_HEALTH_BAR_EMPTY", &Settings::health_bar_empty},
+    {"RECOMP_IDLE_PUPILS", &Settings::idle_pupils},
+    {"RECOMP_NIGHT_POST_PUPILS", &Settings::night_post_pupils},
+    {"RECOMP_CARD_PREFECTS", &Settings::card_prefects},
+    {"RECOMP_GROUND_PUPIL", &Settings::ground_pupil},
 };
 
 void Open() {
@@ -380,20 +419,30 @@ std::recursive_mutex& UiLock() {
 extern "C" int hpps_BeanNames(void) { return app::Get().bean_names; }
 extern "C" int hpps_JumpButton(void) { return app::Get().jump_button; }
 extern "C" int hpps_FullHealPotion(void) { return app::Get().full_heal_potion; }
+extern "C" int hpps_FullDetailStudents(void) { return app::Get().full_detail_students; }
+extern "C" int hpps_BroomLandHigher(void) { return app::Get().broom_land_higher; }
 extern "C" int hpps_EmptyChests(void) { return app::Get().empty_chests; }
 extern "C" int hpps_StopRunAtIdle(void) { return app::Get().stop_run_at_idle; }
+extern "C" int hpps_CardPrefects(void) { return app::Get().card_prefects; }
+extern "C" int hpps_GroundPupil(void) { return app::Get().ground_pupil; }
+extern "C" int hpps_NightPostPupils(void) { return app::Get().night_post_pupils; }
+extern "C" int hpps_IdlePupils(void) { return app::Get().idle_pupils; }
 extern "C" int hpps_MirrorIdle(void) { return app::Get().mirror_idle; }
 extern "C" int hpps_AntidoteRed(void) { return app::Get().antidote_red; }
 extern "C" int hpps_CalmCrowd(void) { return app::Get().calm_crowd; }
+extern "C" int hpps_RespawnFix(void) { return app::Get().respawn_fix; }
+extern "C" int hpps_HealthBarEmpty(void) { return app::Get().health_bar_empty; }
 extern "C" int hpps_HouseCupRobes(void) { return app::Get().house_cup_robes; }
 extern "C" int hpps_VolumeZero(void) { return app::Get().volume_zero; }
 extern "C" int hpps_ALabelCentred(void) { return app::Get().a_label_centred; }
-extern "C" uint32_t hpps_BookOpenSpeed(void) { return 250; }
+extern "C" uint32_t hpps_BookOpenSpeed(void) { return app::Get().fast_books ? 250 : 100; }
 extern "C" int hpps_CutsceneSkipOn(void) { return app::Get().cutscene_skip; }
-extern "C" uint32_t hpps_PageTurnSpeed(void) { return 250; }
+extern "C" uint32_t hpps_PageTurnSpeed(void) { return app::Get().fast_books ? 250 : 100; }
 extern "C" int hpps_FreeLook(void) { return app::Get().free_look; }
 extern "C" int hpps_LookToggle(void) { return app::Get().free_look; }
 extern "C" int hpps_CameraThroughObjects(void) { return 0; }
+extern "C" int hpps_CameraAutoCenter(void) { return app::Get().camera_auto_center; }
+extern "C" int hpps_ShowHints(void) { return app::Get().show_hints; }
 extern "C" int hpps_CameraSlide(void) { return app::Get().camera_slide; }
 extern "C" int hpps_CameraGuard(void) { return app::Get().camera_slide; }
 extern "C" int hpps_StairSteps(void) { return 1; }
@@ -411,5 +460,4 @@ extern "C" void hpps_SettingsInit(void) {
     app::SetEnvDefault("RECOMP_DISPLAY_MODE", app::kDisplayNames[uint32_t(s.display_mode)]);
     app::SetEnvDefault("RECOMP_ASPECT", app::kAspectNames[uint32_t(s.aspect)]);
     if (s.debug_logs) app::SetEnvDefault("RECOMP_DEBUG_LOGS", "1");
-    app::SetEnvDefault("RECOMP_SPEAKERS", s.speakers == 6 ? "6" : "2");
 }

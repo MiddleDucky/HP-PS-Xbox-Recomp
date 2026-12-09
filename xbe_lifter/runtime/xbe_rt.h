@@ -46,6 +46,9 @@ extern const uint32_t xbe_func_count, xbe_entry_point, xbe_base_addr, xbe_kernel
 extern uint8_t *xbe_membase;
 extern __thread uint8_t xbe_tl8[16];
 void xbe_dispatch(CPUContext *ctx, uint32_t va);
+extern volatile int g_dsapi_on;
+void xbe_dsapi_call(CPUContext *ctx, uint32_t target, uint32_t ret_to);
+void xbe_dsapi_ret(CPUContext *ctx, uint32_t target);
 void xbe_xmm_entry(CPUContext *ctx, uint32_t va, uint32_t regs);
 int xbe_cs_enter(uint32_t *esp);
 int xbe_cs_leave(uint32_t *esp);
@@ -59,6 +62,12 @@ void xbe_priv(CPUContext *ctx, uint32_t va, const char *what);
 
 int xbe_front(CPUContext *ctx, uint32_t va, XbeFunc gen, uint32_t nargs);
 void xbe_hle(CPUContext *ctx, void (*hook)(void));
+extern volatile uint32_t g_deep;
+void xbe_hle_va(CPUContext *ctx, void (*hook)(void), uint32_t va);
+void xbe_deep_hlecall(CPUContext *ctx, uint32_t va, int kind, int phase);
+void xbe_deep_probe(CPUContext *ctx, uint32_t va, const char *fn);
+void xk_deep_pre(CPUContext *ctx, uint32_t ordinal);
+void xk_deep_post(CPUContext *ctx, uint32_t ordinal, uint32_t ra, int err, int miss, int missing);
 
 #define TRAP(va, what)   xbe_trap(ctx, (va), (what))
 #define UNIMPL(va, text) xbe_trap(ctx, (va), "unimplemented: " text)

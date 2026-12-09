@@ -98,7 +98,76 @@ void sub_0019D910(void)
 extern int hpps_Widescreen(void);
 extern uint32_t hpps_FovPercent(void);
 extern int hpps_CutsceneBarsShown(void);
+extern unsigned hpps_CutsceneBarsFor(void);
+extern int hpps_CutsceneBarsDir(void);
 static volatile DWORD g_cut_frame_ms;
+static volatile float g_cut_gap_ms = 40.0f;
+static int g_in_cut, g_cut_exact;
+
+static void cut_peek(int *cut_playing, int *bars)
+{
+    float cut_wait = g_cut_gap_ms * 1.5f + 16.0f;
+    cut_wait = cut_wait < 40.0f ? 40.0f : cut_wait > 200.0f ? 200.0f : cut_wait;
+    *cut_playing = g_cut_frame_ms && (float)(GetTickCount() - g_cut_frame_ms) < cut_wait;
+    *bars = hpps_CutsceneBarsShown();
+}
+
+static void cut_step(int *cut_playing, int *bars, const char **why_end)
+{
+    cut_peek(cut_playing, bars);
+    const uint32_t cam_mode = MEM32(0x31F5D0u);
+    const int exact = MEM8(0x331161u) != 0 || (cam_mode != 1 && cam_mode != 2) || *cut_playing;
+    if (exact) g_in_cut = 1, g_cut_exact = 1;
+    else if (*bars && !g_in_cut && hpps_CutsceneBarsDir() > 0 && hpps_CutsceneBarsFor() < 500)
+        g_in_cut = 1, g_cut_exact = 0;
+    else if (g_in_cut && (g_cut_exact || !*bars)) {
+        g_in_cut = 0;
+        *why_end = g_cut_exact ? "its last exact sign went" : "its bars went";
+    }
+}
+
+static void fov_log(int now, float fov_k, uint32_t cam_mode, int bars, int cut_playing, uint32_t caller, float xs,
+                    const char *why_end, const char *from)
+{
+    static int last = -1, n;
+    if (now == last || now == 0) return;
+    last = now;
+    if (n++ >= 300) return;
+    fprintf(stderr, "[FOV] %s: %.0f %% (cutscene flag %u, camera mode %u, bars %d, cut file %d, caller %08X, xs %g"
+            "%s%s; bars %s; cut frame gap %.0f ms, last %u ms ago)%s\n",
+            now == 1 ? "cutscene" : "player's camera", fov_k * 100.0f, MEM8(0x331161u), cam_mode, bars, cut_playing,
+            caller, xs, why_end ? ", the cutscene ended: " : "", why_end ? why_end : "",
+            hpps_CutsceneBarsDir() > 0 ? "coming in" : hpps_CutsceneBarsDir() < 0 ? "going out" : "none yet",
+            g_cut_gap_ms, g_cut_frame_ms ? (unsigned)(GetTickCount() - g_cut_frame_ms) : 0u, from);
+}
+
+static uint32_t g_world_cam;
+static float g_world_xs, g_world_ys, g_world_k = 1.0f;
+static int g_world_wide;
+
+static void world_write(float k)
+{
+    const float xs = g_world_wide ? g_world_xs * 0.75f : g_world_xs;
+    MEMF(g_world_cam + 0xE4) = xs / k;
+    MEMF(g_world_cam + 0xE8) = g_world_ys / k;
+}
+
+void hpps_FovFrame(void)
+{
+    if (!g_world_cam) return;
+    const float want_xs = (g_world_wide ? g_world_xs * 0.75f : g_world_xs) / g_world_k;
+    if (fabsf(MEMF(g_world_cam + 0xE4) - want_xs) > 1e-4f * fabsf(want_xs)) return;
+    int cut_playing, bars;
+    const char *why_end = NULL;
+    cut_step(&cut_playing, &bars, &why_end);
+    const float k = g_in_cut ? 0.8f : (float)hpps_FovPercent() / 100.0f;
+    if (k == g_world_k) return;
+    world_write(k);
+    g_world_k = k;
+    fov_log(g_in_cut ? 1 : 2, k, MEM32(0x31F5D0u), bars, cut_playing, 0, g_world_xs, why_end,
+            " [frame: the game set no scale]");
+}
+
 extern void sub_0016A4A0_gen(void);
 void sub_0016A4A0(void)
 {
@@ -118,23 +187,21 @@ void sub_0016A4A0(void)
     int menu_cam = cam && (cam == MEM32(0x34F998) || cam == MEM32(0x34F944));
     int menu_scale = fabsf(xs - 2.4f) < 0.001f || fabsf(xs - 3.2f) < 0.001f;
     const uint32_t cam_mode = MEM32(0x31F5D0u);
-    const int cut_playing = g_cut_frame_ms && GetTickCount() - g_cut_frame_ms < 200;
-    int cutscene = MEM8(0x331161u) != 0 || (cam_mode != 1 && cam_mode != 2) || hpps_CutsceneBarsShown() || cut_playing;
+    int cut_playing, bars;
+    const char* why_end = NULL;
+    if (!(menu_cam || menu_scale)) cut_step(&cut_playing, &bars, &why_end);
+    else cut_peek(&cut_playing, &bars);
+    int cutscene = g_in_cut;
     int effect_cam = (cam && cam == MEM32(0x347804u)) || !(xs > 0.0f) || fabsf(ys / xs - 4.0f / 3.0f) > 0.01f;
     float fov_k = (menu_cam || menu_scale || effect_cam) ? 1.0f
                 : cutscene                               ? 0.8f
                                                          : (float)hpps_FovPercent() / 100.0f;
-    {
-        static int last = -1;
-        const int now = menu_cam || menu_scale || effect_cam ? 0 : cutscene ? 1 : 2;
-        if (now != last && now != 0) {
-            static int n;
-            if (n++ < 300)
-                fprintf(stderr, "[FOV] %s: %.0f %% (cutscene flag %u, camera mode %u, bars %d, cut file %d, caller %08X, xs %g)\n",
-                        now == 1 ? "cutscene" : "player's camera", fov_k * 100.0f, MEM8(0x331161u), cam_mode,
-                        hpps_CutsceneBarsShown(), cut_playing, MEM32(g_esp), xs);
-            last = now;
-        }
+    fov_log(menu_cam || menu_scale || effect_cam ? 0 : cutscene ? 1 : 2, fov_k, cam_mode, bars, cut_playing,
+            MEM32(g_esp), xs, why_end, "");
+    if (!(menu_cam || menu_scale || effect_cam) && cam) {
+        g_world_cam = cam, g_world_xs = xs, g_world_ys = ys;
+        g_world_wide = d3d_hle() && hpps_Widescreen();
+        g_world_k = fov_k;
     }
     if (!d3d_hle() || !hpps_Widescreen() || !(xs > 0.0f) || fabsf(ys / xs - 4.0f / 3.0f) > 0.01f) {
         if (fov_k == 1.0f || !(xs > 0.0f) || !(ys > 0.0f)) {
@@ -305,6 +372,16 @@ void sub_00148100(void)
     g_loading = 0;
 }
 
+static _Thread_local int t_load_screen;
+int hpps_OnLoadScreenThread(void) { return t_load_screen; }
+extern void sub_00147A90_gen(void);
+void sub_00147A90(void)
+{
+    t_load_screen = 1;
+    sub_00147A90_gen();
+    t_load_screen = 0;
+}
+
 #define ARRIVAL_LEVEL 71u
 extern void sub_00029250(void);
 
@@ -367,8 +444,22 @@ static void hog_leave(void)
 extern void sub_00159280_gen(void), sub_001592D0_gen(void);
 static int g_hall_digits;
 
+static volatile int g_night, g_hub_mounts;
+int hpps_Night(void) { return g_night; }
+int hpps_HubMounts(void) { return g_hub_mounts; }
+
 static void hog_mount(void)
 {
+    {
+        const uint32_t p = ARG(0);
+        const char *s = p ? (const char *)XBOX_PTR(p) : 0;
+        char low[128];
+        size_t k = 0;
+        for (; s && s[k] && k < sizeof low - 1; k++) low[k] = (char)tolower((unsigned char)s[k]);
+        low[k] = 0;
+        if (strstr(low, "hognight.hog")) g_night = 1, g_hub_mounts++;
+        else if (strstr(low, "hogday.hog")) g_night = 0, g_hub_mounts++;
+    }
     if (MEM32(g_esp) == 0x00140BB1u && MEM32(0x356CC4) == ARRIVAL_LEVEL && !g_hall_digits) {
         const uint32_t tag = ARG(1);
         uint32_t s_esp = g_esp, sp = (g_esp - 0x40) & ~15u;
@@ -471,7 +562,62 @@ extern void sub_00180D70_gen(void);
 void sub_00180D70(void)
 {
     const uint32_t cut = ARG(0);
-    g_cut_frame_ms = GetTickCount() | 1u;
+    {
+        const DWORD now = GetTickCount() | 1u, gap = now - g_cut_frame_ms;
+        if (g_cut_frame_ms && gap > 0 && gap < 300) g_cut_gap_ms = g_cut_gap_ms * 0.8f + (float)gap * 0.2f;
+        g_cut_frame_ms = now;
+    }
     sub_00180D70_gen();
     hall_plates(cut);
+}
+
+extern int hpps_FullDetailStudents(void);
+extern void sub_0016B1A0(void);
+static int lod_ptr(uint32_t p) { return p >= 0x80000000u && p < 0x84000000u; }
+static int lod_student(uint32_t obj)
+{
+    const uint32_t lp = MEM32(obj + 0x1C);
+    const uint32_t sp = lod_ptr(lp) || (lp >= 0x11000u && lp < 0x04000000u) ? MEM32(lp) : 0;
+    if (!(lod_ptr(sp) || (sp >= 0x11000u && sp < 0x04000000u))) return 0;
+    char nm[40];
+    const char *c = (const char *)XBOX_PTR(sp);
+    int n = 0;
+    for (; n < 39 && c[n] >= 0x20 && c[n] < 0x7F; n++) nm[n] = (char)tolower((unsigned char)c[n]);
+    nm[n] = 0;
+    return strstr(nm, "pupil") || !strncmp(nm, "gboymedres", 10) || !strncmp(nm, "ggirlmedres", 11) ||
+           !strncmp(nm, "hooch", 5);
+}
+static void lod_show(uint32_t node)
+{
+    const uint32_t s_esp = g_esp, s_eax = g_eax, s_ecx = g_ecx, s_edx = g_edx;
+    g_esp -= 64;
+    g_esp -= 4, MEM32(g_esp) = 1;
+    g_esp -= 4, MEM32(g_esp) = node;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_0016B1A0();
+    g_esp = s_esp, g_eax = s_eax, g_ecx = s_ecx, g_edx = s_edx;
+}
+extern void sub_00145960_gen(void);
+void sub_00145960(void)
+{
+    sub_00145960_gen();
+    if (!hpps_FullDetailStudents()) return;
+    static uint32_t logged_level;
+    uint32_t n = MEM32(0x35677C), kept = 0, freed = 0;
+    if (n > 64) return;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t obj = MEM32(0x356790 + 4 * i);
+        if (lod_ptr(obj) && lod_student(obj) && lod_ptr(MEM32(obj + 0x28))) {
+            lod_show(MEM32(obj + 0x28));
+            freed++;
+        } else {
+            MEM32(0x356790 + 4 * kept++) = obj;
+        }
+    }
+    MEM32(0x35677C) = kept;
+    if (freed && logged_level != MEM32(0x356F6C)) {
+        logged_level = MEM32(0x356F6C);
+        fprintf(stderr, "[LOD] grounds: %u student(s) past 3000 drawn as themselves, not the swaplod stand-in "
+                "(%u other far character(s) left to the console's rule)\n", freed, kept);
+    }
 }

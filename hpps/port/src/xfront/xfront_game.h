@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -60,6 +61,100 @@ constexpr uint32_t kFnSetRenderTarget = 0x00192340;
 constexpr uint32_t kFnSetBumpEnv = kAbsent + 21;
 constexpr uint32_t kFnSetVBlankCallback = 0x00192070;
 
+struct D3dName { uint32_t addr; const char* name; };
+constexpr D3dName kD3dNames[] = {
+    {0x0019D860, "Direct3D_CreateDevice"},
+    {0x001960C0, "D3D_BlockOnResource"},
+    {0x00196140, "D3D_BlockOnResource (variant)"},
+    {0x00194CE0, "D3DResource_BlockUntilNotBusy"},
+    {0x00193490, "D3DDevice_IsBusy"},
+    {0x00195D90, "D3D_BlockOnTime"},
+    {0x00195CD0, "D3D_SetFence"},
+    {0x001960A0, "D3D_KickOffAndWaitForIdle"},
+    {0x00195BB0, "CDevice_KickOff"},
+    {0x00196040, "D3DDevice_MakeSpace"},
+    {0x00195F00, "D3D_MakeRequestedSpace"},
+    {0x00196050, "D3DDevice_BeginStateBig"},
+    {0x00192090, "D3DDevice_BlockUntilVerticalBlank"},
+    {0x00192170, "D3DDevice_InsertFence"},
+    {0x00195B90, "D3DDevice_IsFencePending"},
+    {0x00192060, "D3DDevice_BlockOnFence"},
+    {0x00191E40, "D3DDevice_SetGammaRamp"},
+    {0x00192070, "D3DDevice_SetVerticalBlankCallback"},
+    {0x001920C0, "D3DDevice_SetFlickerFilter"},
+    {0x00192110, "D3DDevice_SetSoftDisplayFilter"},
+    {0x00193500, "D3D_SetTileNoWait"},
+    {0x00192270, "D3DDevice_GetDisplayMode"},
+    {0x00192340, "D3DDevice_SetRenderTarget"},
+    {0x001925C0, "D3DDevice_GetBackBuffer2"},
+    {0x00192BC0, "D3DDevice_GetRenderTarget2"},
+    {0x00192BE0, "D3DDevice_GetDepthStencilSurface2"},
+    {0x0019E390, "D3DDevice_Swap"},
+    {0x00194EC0, "D3DDevice_Clear"},
+    {0x00192890, "D3DDevice_CopyRects"},
+    {0x00192C00, "D3DDevice_SetViewport"},
+    {0x001935E0, "D3DDevice_SetScissors"},
+    {0x001938E0, "D3DDevice_SetScreenSpaceOffset"},
+    {0x00190750, "D3DDevice_SetRenderState_Simple (fastcall)"},
+    {0x00190780, "D3DDevice_SetRenderStateNotInline"},
+    {0x00190D60, "D3DDevice_SetRenderState_ZBias"},
+    {0x00190FC0, "D3DDevice_SetTextureState_TexCoordIndex"},
+    {0x001910D0, "D3DDevice_SetTextureState_BumpEnv"},
+    {0x00191140, "D3DDevice_SetTextureState_BorderColor"},
+    {0x00191180, "D3DDevice_SetTextureState_ColorKeyColor"},
+    {0x001911C0, "D3DDevice_SetTextureStageStateNotInline"},
+    {0x00191ED0, "D3DDevice_SetTransform"},
+    {0x00192020, "D3DDevice_SetMaterial"},
+    {0x00193250, "D3DDevice_SetTexture"},
+    {0x00193400, "D3DDevice_SetPalette"},
+    {0x001944D0, "D3DDevice_SetStreamSource"},
+    {0x001948B0, "D3DDevice_SetVertexShader"},
+    {0x00194560, "D3DDevice_LoadVertexShader"},
+    {0x001945C0, "D3DDevice_SelectVertexShader"},
+    {0x00194660, "D3DDevice_SetShaderConstantMode"},
+    {0x001952B0, "D3DDevice_CreatePixelShader"},
+    {0x00195300, "D3DDevice_SetPixelShader"},
+    {0x00195500, "D3DDevice_SetPixelShaderConstant"},
+    {0x00193EA0, "D3DDevice_DrawVertices"},
+    {0x00193F40, "D3DDevice_DrawIndexedVertices"},
+    {0x00193D30, "D3DDevice_DrawVerticesUP"},
+    {0x001941E0, "D3DDevice_Begin"},
+    {0x00194220, "D3DDevice_End"},
+    {0x001941A0, "D3DDevice_SetVertexData2f"},
+    {0x00190720, "D3DDevice_SetRenderState_PSTextureModes"},
+    {0x00190F70, "D3DDevice_SetRenderState_VertexBlend"},
+    {0x00190AD0, "D3DDevice_SetRenderState_FogColor"},
+    {0x00190E40, "D3DDevice_SetRenderState_FillMode"},
+    {0x00190E90, "D3DDevice_SetRenderState_BackFillMode"},
+    {0x00190EF0, "D3DDevice_SetRenderState_TwoSidedLighting"},
+    {0x00190BD0, "D3DDevice_SetRenderState_NormalizeNormals"},
+    {0x001919A0, "D3DDevice_SetRenderState_ZEnable"},
+    {0x00191A30, "D3DDevice_SetRenderState_StencilEnable"},
+    {0x00191AC0, "D3DDevice_SetRenderState_StencilFail"},
+    {0x00190B90, "D3DDevice_SetRenderState_FrontFace"},
+    {0x00190B20, "D3DDevice_SetRenderState_CullMode"},
+    {0x00190C10, "D3DDevice_SetRenderState_TextureFactor"},
+    {0x00190DE0, "D3DDevice_SetRenderState_LogicOp"},
+    {0x00190A50, "D3DDevice_SetRenderState_EdgeAntiAlias"},
+    {0x00191D00, "D3DDevice_SetRenderState_MultiSampleAntiAlias"},
+    {0x00191D80, "D3DDevice_SetRenderState_MultiSampleMask"},
+    {0x00191CD0, "D3DDevice_SetRenderState_MultiSampleRenderTargetMode"},
+    {0x00191CA0, "D3DDevice_SetRenderState_MultiSampleMode"},
+    {0x00190A90, "D3DDevice_SetRenderState_ShadowFunc"},
+    {0x00190C70, "D3DDevice_SetRenderState_LineWidth"},
+    {0x00191DD0, "D3DDevice_SetRenderState_SampleAlpha"},
+    {0x00190CE0, "D3DDevice_SetRenderState_Dxt1NoiseEnable"},
+    {0x00191B30, "D3DDevice_SetRenderState_YuvEnable"},
+    {0x00191B60, "D3DDevice_SetRenderState_OcclusionCullEnable"},
+    {0x00191BD0, "D3DDevice_SetRenderState_StencilCullEnable"},
+    {0x00191C40, "D3DDevice_SetRenderState_RopZCmpAlwaysRead"},
+    {0x00191C60, "D3DDevice_SetRenderState_RopZRead"},
+    {0x00191C80, "D3DDevice_SetRenderState_DoNotCullUncompressed"},
+    {0x00198370, "Lock2DSurface"},
+    {0x00192E30, "D3DDevice_SetLight"},
+    {0x001930F0, "D3DDevice_LightEnable"},
+};
+
 constexpr uint32_t kDevicePtr = 0x001A13D8;
 constexpr uint32_t kRenderState = 0x001A1140;
 constexpr uint32_t kTextureState = 0x001A0F40;
@@ -83,14 +178,24 @@ constexpr uint32_t kWideAspectConst = 0;
 constexpr bool kHasLights = true;
 constexpr bool kHasPalettes = true;
 
+extern "C" int app_SkipFast(void);
 inline uint32_t GameVblanksPerFrame(uint32_t title_interval) {
     const uint32_t limit = app::Get().fps_limit;
-    if (limit == app::kFpsUnlocked) return 0;
+    if (limit == app::kFpsUnlocked || app_SkipFast()) return 0;
     return title_interval > (limit == 30 ? 2u : 1u) ? title_interval : (limit == 30 ? 2u : 1u);
 }
 inline void GameTitleInterval(uint32_t n) { hpps_SetTitleInterval(n); }
+extern "C" int hpps_OnLoadScreenThread(void);
+inline bool GamePaceAtFence() { return hpps_OnLoadScreenThread() != 0; }
 inline bool GamePillarbox() { return app::LiveAspect() == app::AspectMode::Standard; }
-inline bool GameShowFrame() { return true; }
+inline bool GameShowFrame() {
+    if (!app_SkipFast()) return true;
+    static std::chrono::steady_clock::time_point last;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last < std::chrono::milliseconds(50)) return false;
+    last = now;
+    return true;
+}
 inline void GameAfterSwap() {}
 inline bool GameDraw(XgpuDraw& x) {
     hud_icons::NoteDraw(x);
@@ -185,9 +290,29 @@ inline void Install() {
 }
 }
 
+namespace texture_pack {
+inline void Apply() {
+    static int last = -1;
+    const app::Settings& s = app::Get();
+    const int now = (s.texture_pack ? 1 : 0) | (s.texture_dump ? 2 : 0);
+    if (now == last) return;
+    last = now;
+    auto utf8 = [](const std::filesystem::path& p) {
+        const auto u = p.u8string();
+        return std::string(reinterpret_cast<const char*>(u.c_str()), u.size());
+    };
+    std::filesystem::path top = app::ExeDir();
+    if (top.filename() == "bin") top = top.parent_path();
+    const std::string load = utf8(top / "textures" / "HPPS");
+    const std::string dump = utf8(top / "textures" / "dump" / "HPPS");
+    xgpu_texture_pack(load.c_str(), dump.c_str(), now & 1, (now >> 1) & 1);
+}
+}
+
 inline void GameBeforePresent(const XgpuSurface& f) {
     GamePicture();
     texture_hooks::Install();
+    texture_pack::Apply();
     wide::Present(f);
 }
 inline void GameBeforeSwap() {

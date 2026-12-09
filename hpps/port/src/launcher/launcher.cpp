@@ -105,6 +105,10 @@ const Opt kOpts[] = {
      "With 16:9, the menus, the menu movie and the loading screens fill the width. Off: 4:3 between bars."},
     {"Game", "camera_slide", "Enhanced camera (beta)", kCheck, 1, 0, 0, nullptr, nullptr,
      "Slides along walls and stays in the room, as in Prisoner of Azkaban. Beta: if it ends up outside the room, press Black (the camera reset)."},
+    {"Game", "camera_auto_center", "Camera swings behind Harry", kCheck, 1, 0, 0, nullptr, nullptr,
+     "The camera swings round behind Harry as he runs, as on the console. Off: it moves with him and stays at the angle you left it."},
+    {"Game", "show_hints", "Show hints", kCheck, 1, 0, 0, nullptr, nullptr,
+     "The game's hint boxes come up, as on the console. Off: none opens."},
     {"Game", "free_look", "Enhanced free look", kCheck, 1, 0, 0, nullptr, nullptr,
      "The first-person look turns all the way round and stays where it is left."},
     {"Game", "cutscene_skip", "Skip cutscenes (beta)", kCheck, 1, 0, 0, nullptr, nullptr,
@@ -117,6 +121,10 @@ const Opt kOpts[] = {
      "Harry's running jump on A instead of by itself; the jumps a level places stay automatic."},
     {"Game", "full_heal_potion", "Full-heal Wiggenweld", kCheck, 1, 0, 0, nullptr, nullptr,
      "A Wiggenweld potion fills every bolt, not one."},
+    {"Game", "full_detail_students", "Students in full at a distance", kCheck, 1, 0, 0, nullptr, nullptr,
+     "Far-off students in the grounds keep their own look instead of the console's simple stand-in figure."},
+    {"Game", "broom_land_higher", "Land the broom from higher", kCheck, 1, 0, 0, nullptr, nullptr,
+     "The broom's land prompt comes on from higher up, not only right above the ground."},
     {"Game", "lake_clean", "Lake reflections as on the console", kCheckNot, 1, 0, 0, nullptr, nullptr,
      "Off: the lake shows only what lies under it (Harry, the shore and the castle no longer show in it)."},
     {"Display", "fps_counter", "FPS counter", kCheck, 0, 0, 0, nullptr, nullptr, nullptr},
@@ -249,7 +257,8 @@ SDL_Window* g_window = nullptr;
 bool Ntsc() { return g_edition == GAME_EDITION_NTSC; }
 const char* SubTitle() { return Ntsc() ? "and the Sorcerer's Stone" : "and the Philosopher's Stone"; }
 const wchar_t* WindowTitle() {
-    return Ntsc() ? L"Harry Potter and the Sorcerer's Stone" : L"Harry Potter and the Philosopher's Stone";
+    return Ntsc() ? L"Harry Potter and the Sorcerer's Stone (Xbox Recomp)"
+                  : L"Harry Potter and the Philosopher's Stone (Xbox Recomp)";
 }
 #ifdef _WIN32
 const wchar_t* GameExe() { return L"hpps.exe"; }

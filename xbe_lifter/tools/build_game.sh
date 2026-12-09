@@ -64,14 +64,71 @@ for d in $(echo "${GAME_INCLUDES_AFTER:-}" | tr ':' ' '); do GAME_INC_AFTER="$GA
 COMPAT="$GAME_INC -I$ROOT/runtime/front/compat -I$ROOT/runtime/front -I$H -I$ROOT/runtime $GAME_INC_AFTER"
 if [ -n "$XAPU_DIR" ]; then
     HOST_AUDIO_DIR=${HOST_AUDIO_DIR:-$XAPU_DIR/../host_audio}
+    DF="$ROOT/tools/dspflow"
+    DSP_SRC="$XAPU_DIR/dsp56k.c" DSP_DEF= DSP_VARIANT=interp DSP_INCS=
+    if { [ "${LIFT_EP:-1}" != 0 ] || [ "${LIFT_GP:-1}" != 0 ]; } && [ -f "$DF/dsplift.py" ] && [ -f "$XAPU_DIR/dsp56k.c" ]; then
+        HOSTCC=${HOSTCC:-cc}
+        mkdir -p "$OUT/dsp"
+        for t in dspflow dspclass; do
+            if [ ! -x "$OUT/dsp/$t" ] || [ "$DF/$t.c" -nt "$OUT/dsp/$t" ] || [ "$XAPU_DIR/dsp56k.c" -nt "$OUT/dsp/$t" ] \
+               || [ "$XAPU_DIR/dsp56k_ops.inc" -nt "$OUT/dsp/$t" ] || [ "$XAPU_DIR/dsp56k_classes.inc" -nt "$OUT/dsp/$t" ]; then
+                if [ $t = dspflow ]; then
+                    $HOSTCC -O2 -w -I"$XAPU_DIR" -o "$OUT/dsp/$t" "$DF/$t.c" "$XAPU_DIR/dsp56k.c" -lm
+                else
+                    $HOSTCC -O2 -w -I"$XAPU_DIR" -o "$OUT/dsp/$t" "$DF/$t.c" -lm
+                fi
+            fi
+        done
+        dsp_lift() {
+            k=$1 K=$(echo $1 | tr a-z A-Z); shift
+            fl= ; while [ "$1" != -- ]; do fl="$fl $1"; shift; done; shift
+            if "$OUT/dsp/dspflow" "$XBE" $fl -l "$OUT/dsp/${k}_listing.txt" > "$OUT/dsp/dspflow_$k.out" 2>&1; then
+                if ! grep -q "FLOW COVERED" "$OUT/dsp/dspflow_$k.out"; then
+                    tail -n 20 "$OUT/dsp/dspflow_$k.out"
+                    echo "$K lift: the flow is not covered (the lift needs every instruction; LIFT_$K=0 builds without it)"; exit 1
+                fi
+                python3 "$DF/dsplift.py" "$@" "$OUT/dsp/${k}_listing.txt" "$XAPU_DIR" "$OUT/dsp/dspclass" "$OUT/dsp/${k}_lifted.new" > /dev/null \
+                    || { echo "$K lift: dsplift.py failed"; exit 1; }
+                if cmp -s "$OUT/dsp/${k}_lifted.new" "$OUT/dsp/${k}_lifted.inc"; then rm -f "$OUT/dsp/${k}_lifted.new"
+                else mv "$OUT/dsp/${k}_lifted.new" "$OUT/dsp/${k}_lifted.inc"; fi
+                return 0
+            fi
+            echo "$K lift: none ($(tail -n 1 "$OUT/dsp/dspflow_$k.out"))"
+            return 1
+        }
+        DSP_VARIANT=lift lifted=0
+        if [ "${LIFT_EP:-1}" != 0 ] && dsp_lift ep -- "$XBE"; then
+            DSP_DEF="-DLIFTED_INC=\"$OUT/dsp/ep_lifted.inc\"" DSP_VARIANT=$DSP_VARIANT-ep DSP_INCS="$OUT/dsp/ep_lifted.inc" lifted=$((lifted + 1))
+        fi
+        if [ "${LIFT_GP:-1}" != 0 ] && dsp_lift gp -gp -p "$OUT/dsp/gp_image.bin" -- --gp "$OUT/dsp/gp_image.bin"; then
+            DSP_DEF="$DSP_DEF -DLIFTED_INC_GP=\"$OUT/dsp/gp_lifted.inc\"" DSP_VARIANT=$DSP_VARIANT-gp DSP_INCS="$DSP_INCS $OUT/dsp/gp_lifted.inc" lifted=$((lifted + 1))
+        fi
+        if [ "${DSP_INTERP:-0}" != 1 ] && [ "${LIFT_EP:-1}" != 0 ] && [ "${LIFT_GP:-1}" != 0 ]; then
+            if [ $lifted != 2 ]; then
+                echo "DSP lift: both the EP and the GP program must be lifted for a build without the interpreter (DSP_INTERP=1 keeps it)"; exit 1
+            fi
+            DSP_DEF="$DSP_DEF -DDSP_SHIP" DSP_VARIANT=$DSP_VARIANT-ship
+        fi
+        if [ $DSP_VARIANT = lift ]; then DSP_VARIANT=interp; else DSP_SRC="$DF/lift_tu.c"; fi
+        DSP_VARIANT=$DSP_VARIANT-fs
+    fi
+    obj="$OUT/obj/audio_dsp56k.o"
+    newer=0
+    for inc in $DSP_INCS; do [ "$inc" -nt "$obj" ] && newer=1; done
+    if [ ! -f "$obj" ] || [ "$(cat "$OUT/obj/.dsp.variant" 2>/dev/null)" != $DSP_VARIANT ] || [ "$XAPU_DIR/dsp56k.c" -nt "$obj" ] \
+       || [ "$XAPU_DIR/dsp56k_ops.inc" -nt "$obj" ] || [ "$DSP_SRC" -nt "$obj" ] || [ $newer = 1 ]; then
+        echo "$DSP_SRC ($DSP_VARIANT)"
+        $CC -std=gnu11 -O2 -g -w -ffunction-sections -fdata-sections $COMPAT -I"$XAPU_DIR" $DSP_DEF -c "$DSP_SRC" -o "$obj"
+        echo $DSP_VARIANT > "$OUT/obj/.dsp.variant"
+    fi
     for src in "$XAPU_DIR"/xapu.c "$XAPU_DIR"/xapu_mix.c "$XAPU_DIR"/xapu_out.c "$XAPU_DIR"/xapu_gp.c \
-               "$XAPU_DIR"/xapu_ep_rom.c "$XAPU_DIR"/xapu_spdif.c "$XAPU_DIR"/dsp56k.c "$HOST_AUDIO_DIR"/host_audio.c \
+               "$XAPU_DIR"/xapu_ep_rom.c "$XAPU_DIR"/xapu_spdif.c "$HOST_AUDIO_DIR"/host_audio.c \
                "$ROOT/runtime/audio/xapu_glue.c" "$ROOT/runtime/front/guestabi.c"; do
         [ -f "$src" ] || continue
         obj="$OUT/obj/audio_$(basename "$src" .c).o"
-        if [ ! -f "$obj" ] || [ "$src" -nt "$obj" ]; then
+        if [ ! -f "$obj" ] || [ "$src" -nt "$obj" ] || [ "$ROOT/tools/build_game.sh" -nt "$obj" ]; then
             echo "$src"
-            $CC -std=gnu11 -O2 -g -w $COMPAT -I"$XAPU_DIR" -I"$HOST_AUDIO_DIR" -c "$src" -o "$obj"
+            $CC -std=gnu11 -O2 -g -w -ffunction-sections -fdata-sections $COMPAT -I"$XAPU_DIR" -I"$HOST_AUDIO_DIR" -c "$src" -o "$obj"
         fi
     done
     LIBS="-ldl $LIBS"

@@ -41,6 +41,12 @@ extern "C" const char* app_GameOptLabel(int page, int row);
 extern "C" const char* app_GameOptValue(int page, int row);
 extern "C" void app_GameOptStep(int page, int row, int dir);
 extern "C" void app_GameOptLeave(int page);
+extern "C" uint32_t xdeep_get(void) __attribute__((weak));
+extern "C" void xdeep_set(uint32_t parts) __attribute__((weak));
+extern "C" void xdeep_gpu_frames(uint32_t frames) __attribute__((weak));
+extern "C" void xgpu_texture_pack_reload(void) __attribute__((weak));
+extern "C" uint32_t xgpu_texture_pack_counts(uint32_t* found, uint32_t* dumped) __attribute__((weak));
+constexpr uint32_t kDeepCpu = 0x7, kDeepHle = 0x8, kDeepGpu = 0xF0, kDeepCheck = 0x100;
 
 #define GET_X_LPARAM(lp) int(short(LOWORD(lp)))
 #define GET_Y_LPARAM(lp) int(short(HIWORD(lp)))
@@ -168,6 +174,26 @@ void BuildRows() {
 #endif
             add("Mark this moment in the log", g_marks ? std::to_string(g_marks) + " written" : "", Kind::Action, 11);
             add("Open the logs folder", "", Kind::Action, 12);
+            if (xdeep_get && xdeep_set) {
+                const uint32_t d = xdeep_get();
+                auto onoff = [d](uint32_t m) { return std::string((d & m) == m ? "On" : (d & m) ? "Partly" : "Off"); };
+                add("Deep log: CPU", onoff(kDeepCpu), Kind::Value, 15);
+                add("Deep log: enhancements", onoff(kDeepHle), Kind::Value, 16);
+                add("Deep log: GPU", onoff(kDeepGpu), Kind::Value, 17);
+                add("Deep log: corruption checks", onoff(kDeepCheck), Kind::Value, 18);
+                if (xdeep_gpu_frames) add("Deep log: capture the next GPU frame", "", Kind::Action, 19);
+            }
+            if (xgpu_texture_pack_reload && xgpu_texture_pack_counts) {
+                uint32_t found = 0, dumped = 0;
+                const uint32_t drawn = xgpu_texture_pack_counts(&found, &dumped);
+                add("Texture pack: HD textures from textures/HPPS",
+                    std::string(s.texture_pack ? "On" : "Off") + (s.texture_pack ? ", " + std::to_string(found) + " found, " +
+                                                                      std::to_string(drawn) + " drawn" : ""),
+                    Kind::Value, 20);
+                add("Texture pack: dump textures to textures/dump/HPPS",
+                    std::string(s.texture_dump ? "On, " + std::to_string(dumped) + " written" : "Off"), Kind::Value, 21);
+                add("Texture pack: read the folder again (after adding or changing files)", "", Kind::Action, 22);
+            }
 #ifdef F10_DEBUG_KEYS
             add("Renderer debug keys (F7 F8 F9)", s.debug_keys ? "On" : "Off", Kind::Value, 13);
 #endif
@@ -238,6 +264,13 @@ void Step(const Row& r, int dir) {
 #ifdef F10_AUDIO_TRACE
         if (r.arg == 14) s.audio_trace = !s.audio_trace;
 #endif
+        if (r.arg == 20) s.texture_pack = !s.texture_pack, Save();
+        if (r.arg == 21) s.texture_dump = !s.texture_dump, Save();
+        if (xdeep_get && xdeep_set && r.arg >= 15 && r.arg <= 18) {
+            static const uint32_t kPart[4] = {kDeepCpu, kDeepHle, kDeepGpu, kDeepCheck};
+            const uint32_t m = kPart[r.arg - 15], d = xdeep_get();
+            xdeep_set((d & m) == m ? d & ~m : d | m);
+        }
         (void)s;
     }
 }
@@ -284,6 +317,13 @@ void Press(const Row& r) {
             F10MarkExtra();
             break;
         }
+        case 22:
+            if (xgpu_texture_pack_reload) xgpu_texture_pack_reload();
+            break;
+        case 19:
+            Close();
+            if (xdeep_gpu_frames) xdeep_gpu_frames(1);
+            break;
         case 12: {
             std::error_code ec;
             const char* ld = std::getenv("XBOX_LOG_DIR");

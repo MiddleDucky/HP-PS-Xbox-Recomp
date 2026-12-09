@@ -117,11 +117,13 @@ for ed in pal ntsc; do
     cp -r "$DIST" "$R"
     other=pal; [ "$ed" = pal ] && other=ntsc
     rm -f "$R/bin/hpps_$other.exe"
+    MAIN="HP-PS (xbox recomp).exe"; [ "$ed" = ntsc ] && MAIN="HP-SS (xbox recomp).exe"
+    mv "$R/hpps_launcher.exe" "$R/$MAIN"
     ( cd "$R" && rm -f "$OUT/HPPS-lifter-win64-$ED.zip" && python3 -c "
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for root, _, files in os.walk('.'):
         for f in files: z.write(os.path.join(root, f))
 " "$OUT/HPPS-lifter-win64-$ED.zip" )
-    echo "built $OUT/HPPS-lifter-win64-$ED.zip ($ED: hpps_launcher.exe, bin/: hpps.exe, hpps_$ed.exe, DLLs, shader lists)"
+    echo "built $OUT/HPPS-lifter-win64-$ED.zip ($ED: $MAIN, bin/: hpps.exe, hpps_$ed.exe, DLLs, shader lists)"
 done

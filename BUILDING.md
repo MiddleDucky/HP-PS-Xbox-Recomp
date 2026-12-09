@@ -1,6 +1,6 @@
-# Harry Potter and the Philosopher's Stone, PC port 0.10.0: source
+# Harry Potter and the Philosopher's Stone, PC port 0.11.0: source
 
-What the 0.10.0 releases (Windows zips, Linux AppImages) are built from, and only that. No game files are included
+What the 0.11.0 releases (Windows zips, Linux AppImages) are built from, and only that. No game files are included
 and none of the game's code: the game's own program is translated from **your** disc's `default.xbe` at build time.
 
 ```
@@ -32,11 +32,11 @@ From this folder, with your PAL disc's `default.xbe` (and the rest of its files 
 
 ```
 # Linux: hpps_pal, hpps, hpps_launcher in out-linux/; then the AppImage from them
-LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.10.0 EDITIONS=pal XBE=/path/to/game/default.xbe hpps/lifter/build.sh $PWD/out-linux
+LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.11.0 EDITIONS=pal XBE=/path/to/game/default.xbe hpps/lifter/build.sh $PWD/out-linux
 hpps/lifter/appimage.sh $PWD/out-linux
 
 # Windows (cross-built on Linux): the zip in out-win/
-LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.10.0 EDITIONS=pal XBE=/path/to/game/default.xbe \
+LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.11.0 EDITIONS=pal XBE=/path/to/game/default.xbe \
     SDL_DLL=/path/to/SDL3.dll OPENAL_DLL=/path/to/soft_oal.dll hpps/lifter/build_win.sh $PWD/out-win
 ```
 

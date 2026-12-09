@@ -54,12 +54,16 @@ typedef struct GuestThread {
     jmp_buf exit_jmp;
     volatile int exited;
     uint32_t exit_status;
+    volatile int32_t suspend;
     volatile uint32_t last_ordinal, last_caller, kernel_calls;
     uint64_t kc_tsc, kc_wait_tsc, kc_prev_tsc, kc_prev_wait;
     uint32_t kc_by[384], kc_prev_by[384], kc_prev_calls;
     uint64_t kc_tsc_by[384], fr_tsc_by[384], fr_tsc, fr_wait, kc_max_tsc;
     uint32_t kc_miss, fr_calls, fr_miss, kc_max_ord, kc_max_ra, fr_by[384];
     uint32_t cs_fast, cs_contended, cs_prev_fast, cs_prev_contended;
+    volatile unsigned long cpu_ticket;
+    volatile int64_t wait_until;
+    volatile int in_kwait;
 } GuestThread;
 int thread_list(GuestThread **out, int max);
 

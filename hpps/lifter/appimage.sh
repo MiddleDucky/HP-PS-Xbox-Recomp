@@ -124,14 +124,25 @@ chmod +x "$APPDIR/AppRun"
 cat > "$APPDIR/hpps.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Harry Potter and the Philosopher's Stone (recomp)
+Name=Harry Potter and the Philosopher's Stone (Xbox Recomp)
 Exec=hpps
 Icon=hpps
 Categories=Game;
 Terminal=false
 EOF
-python3 -I - "$APPDIR/hpps.png" <<'EOF'
+python3 -I - "$HERE/../port/res/app.ico" "$APPDIR/hpps.png" <<'EOF'
 import struct, sys, zlib
+try:
+    from PIL import Image
+    ico = Image.open(sys.argv[1])
+    ico.size = max(ico.info['sizes'])
+    ico.load()
+    ico.convert('RGBA').save(sys.argv[2], 'PNG', optimize=True)
+    print('icon: port/res/app.ico at %dx%d' % ico.size)
+    sys.exit(0)
+except Exception as e:
+    print('icon: app.ico not read (%s), a plain one' % e)
+sys.argv[1] = sys.argv[2]
 w = h = 64
 rows = b''.join(b'\0' + bytes((0x74, 0x1c, 0x1c)) * w for _ in range(h))
 def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
@@ -156,7 +167,7 @@ for ed in pal ntsc; do
     cp -a "$APPDIR" "$RD"
     rm -f "$RD/payload/hpps_$other"
     (cd "$RD/payload" && find . -type f ! -name .stamp -exec sha1sum {} + | sort -k2 | sha1sum | cut -c1-40) > "$RD/payload/.stamp"
-    IMG=$OUT/HPPS-$ED-x86_64.AppImage
+    IMG="$OUT/HP-PS (xbox recomp).AppImage"; [ "$ed" = ntsc ] && IMG="$OUT/HP-SS (xbox recomp).AppImage"
     if [ -n "$APPIMAGE_RUNTIME" ]; then
         ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$RD" "$IMG"
     else

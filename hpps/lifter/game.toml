@@ -103,6 +103,7 @@ sources = [
     "../port/src/hle_trainer.c",
     "../port/src/hle_collision.c",
     "../port/src/hle_math.c",
+    "../port/src/hle_dsvol.c",
 ]
 
 [probes]

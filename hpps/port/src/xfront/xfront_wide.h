@@ -24,6 +24,9 @@ extern "C" void hpps_CircleDraw(float angle);
 namespace xf {
 namespace wide {
 inline std::atomic<unsigned long long> g_bars_seen_ms{0};
+inline std::atomic<unsigned long long> g_bars_from_ms{0};
+inline std::atomic<int> g_bars_dir{0};
+inline float g_bars_in = 0;
 
 constexpr uint32_t kRsBlendEnable = 59, kRsColorWrite = 67, kRsZEnable = 143, kRsStencilEnable = 144;
 
@@ -195,6 +198,21 @@ inline bool Draw(XgpuDraw& x) {
         if (std::fabs(m[3]) > 1e-6f || std::fabs(m[7]) > 1e-6f || std::fabs(m[11]) > 1e-6f || !(m[15] > 0.0f)) {
             static const float kMenuX = std::nextafter(std::nextafter(2.4f, 3.0f), 3.0f);
             const bool menu = x.proj[0] == kMenuX && x.proj[5] == 3.2f;
+            if (std::fabs(x.proj[5] - 3.2f) < 0.01f) {
+                static uint32_t told;
+                static float last[5];
+                const float now[5] = {wv[12], wv[13], wv[14], x.proj[0], x.proj[5]};
+                bool moved = false;
+                for (int k = 0; k < 5; k++)
+                    if (std::fabs(now[k] - last[k]) > 0.01f * std::max(1.0f, std::fabs(last[k]))) moved = true;
+                if (moved && told < 600) {
+                    told++;
+                    std::memcpy(last, now, sizeof now);
+                    std::fprintf(stderr, "[BOOK3D] camera space %.1f %.1f %.1f, proj x %.4f y %.4f%s (scene draws %u, fill %d)\n",
+                                 now[0], now[1], now[2], now[3], now[4], menu ? " (menu tag)" : "", wf.scene,
+                                 int(wf.wiped));
+                }
+            }
             if (!menu || !(m[15] > 1e-6f)) {
                 wf.scene++;
                 return true;
@@ -266,7 +284,15 @@ inline bool Draw(XgpuDraw& x) {
                 if (paints) wf.scene = 0, wf.wiped = true;
             }
             if (r[3] - r[1] < fh * 0.25f && (r[1] <= vt + 1.0f || r[3] >= vb - 1.0f)) {
-                if (std::min(r[3], vb) - std::max(r[1], vt) > 2.0f) g_bars_seen_ms = GetTickCount64();
+                const float in = std::min(r[3], vb) - std::max(r[1], vt);
+                if (in > 2.0f) {
+                    if (in > g_bars_in + 0.5f) g_bars_dir = 1;
+                    else if (in < g_bars_in - 0.5f) g_bars_dir = -1;
+                    g_bars_in = in;
+                    const unsigned long long now = GetTickCount64();
+                    if (now - g_bars_seen_ms.load() >= 200) g_bars_from_ms = now;
+                    g_bars_seen_ms = now;
+                }
                 if (!app::Get().cutscene_bars) {
                     static bool told;
                     if (!told) {

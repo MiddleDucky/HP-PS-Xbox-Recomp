@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define RECOMP_GENERATED_CODE
 #include "recomp/gen/recomp_types.h"
@@ -75,12 +76,39 @@ static uint32_t book_speed(uint32_t caller, uint32_t set, const char **what)
     return 100;
 }
 
+static void book_pose_trace(void)
+{
+    static uint32_t told;
+    static float last[12];
+    const uint32_t screen = MEM32(0x0032E974u);
+    if (!screen || told >= 400) return;
+    const uint32_t model = MEM32(0x0032E938u), pages = MEM32(0x0032E954u), set = MEM32(0x0032E94Cu);
+    const uint32_t timer = MEM32(0x00356C5Cu);
+    uint32_t inst = 0;
+    if (set && MEM16(set + 0xC)) inst = MEM32(MEM32(set + 0x10));
+    const float now[12] = {
+        (float)screen, (float)(int16_t)MEM16(0x003307A8u), (float)(int16_t)MEM16(0x0033079Au), MEMF(0x0032E928u),
+        model ? MEMF(model + 0x78) : 0.0f, model ? MEMF(model + 0xB8) : 0.0f, pages ? MEMF(pages + 0xB8) : 0.0f,
+        inst ? (float)MEM32(inst + 0x10) : -1.0f, inst ? MEMF(inst + 0x20) : 0.0f, inst ? MEMF(inst + 0x24) : 0.0f,
+        inst ? MEMF(inst + 0x1C) : 0.0f, timer ? (float)MEM8(timer + 0x20) : -1.0f};
+    if (!memcmp(now, last, sizeof now)) return;
+    memcpy(last, now, sizeof now);
+    told++;
+    fprintf(stderr, "[BOOKPOSE] screen %u sub %d/%d cam z %.1f | model z %.2f world %.2f pages %.2f | cover anim %08X "
+            "mode %d frames %u-%u rate %.2f start %.3f pause %.3f | clock %.3f timer paused %d\n",
+            screen, (int)now[1], (int)now[2], now[3], now[4], now[5], now[6], inst, (int)now[7],
+            inst ? MEM16(inst + 0x18) : 0, inst ? MEM16(inst + 0x1A) : 0, now[10], now[8], now[9],
+            MEMF(0x0036EA9Cu), (int)now[11]);
+}
+
 void hpps_BookSlide(void)
 {
+    book_pose_trace();
     static float last = -195.0f;
     const float x = MEMF(0x32E928u), d = x - last;
     last = x;
     if (x <= -195.0f || x >= -107.0f || fabsf(fabsf(d) - 4.0f) > 0.01f) return;
+    if (hpps_BookOpenSpeed() == 100) return;
     const uint32_t book = MEM32(0x32E934u);
     if (!book) return;
     const float end = d > 0 ? -107.0f : -195.0f;
@@ -91,6 +119,69 @@ void hpps_BookSlide(void)
     static int n;
     if (n++ < 40) fprintf(stderr, "[BOOK] slide %s: the book now %s at once, as the Folio Magi's\n",
                           d > 0 ? "in" : "out", d > 0 ? "in place" : "out of view");
+}
+
+extern void sub_00037B80_gen(void);
+extern void sub_000462A0_gen(void);
+static int32_t book_page_held = -1;
+#define BOOK_SCREEN   MEM32(0x0032E974u)
+#define BOOK_SUBSTATE MEM16(0x003307A8u)
+void sub_00037B80(void)
+{
+    if (BOOK_SCREEN == 8 && BOOK_SUBSTATE <= 1) {
+        book_page_held = (int16_t)ARG(0);
+        fprintf(stderr, "[BOOK] page %d asked while the book still opens (sub-state %u, camera z %.0f): held until "
+                "it is open\n", (int)book_page_held, (unsigned)BOOK_SUBSTATE, MEMF(0x0032E928u));
+        g_esp += 4;
+        return;
+    }
+    sub_00037B80_gen();
+}
+extern void sub_0016ACB0(void);
+static void book_place_now(uint32_t obj, const char *what)
+{
+    if (!obj || !(MEM8(obj) & 2)) return;
+    const uint32_t s_esp = g_esp, s_eax = g_eax, s_ebx = g_ebx, s_ecx = g_ecx, s_edx = g_edx, s_esi = g_esi,
+                   s_edi = g_edi, s_ebp = g_ebp;
+    g_esp = (g_esp - 256u) & ~15u;
+    g_esp -= 4, MEM32(g_esp) = obj;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_0016ACB0();
+    g_esp = s_esp, g_eax = s_eax, g_ebx = s_ebx, g_ecx = s_ecx, g_edx = s_edx, g_esi = s_esi, g_edi = s_edi,
+    g_ebp = s_ebp;
+    static int n;
+    if (n++ < 40) fprintf(stderr, "[BOOK] the book's %s placed before the slide (screen %u): z %.2f\n", what,
+                          BOOK_SCREEN, MEMF(obj + 0x78));
+}
+
+extern void hpps_InventoryActApply(int after);
+void sub_000462A0(void)
+{
+    if (BOOK_SCREEN && MEM32(0x0032E934u) && MEMF(0x0032E928u) <= -195.0f) {
+        book_place_now(MEM32(0x0032E938u), "model");
+        book_place_now(MEM32(0x0032E954u), "pages");
+    }
+    hpps_InventoryActApply(0);
+    sub_000462A0_gen();
+    hpps_InventoryActApply(1);
+    if (book_page_held < 0) return;
+    if (BOOK_SCREEN != 8) {
+        fprintf(stderr, "[BOOK] held page %d dropped: the book closed before it opened\n", (int)book_page_held);
+        book_page_held = -1;
+        return;
+    }
+    if (BOOK_SUBSTATE != 2) return;
+    const uint32_t page = (uint32_t)book_page_held;
+    book_page_held = -1;
+    fprintf(stderr, "[BOOK] the book is open (camera z %.0f): held page %d now\n", MEMF(0x0032E928u), (int)page);
+    const uint32_t s_esp = g_esp, s_eax = g_eax, s_ebx = g_ebx, s_ecx = g_ecx, s_edx = g_edx, s_esi = g_esi,
+                   s_edi = g_edi, s_ebp = g_ebp;
+    g_esp = (g_esp - 256u) & ~15u;
+    g_esp -= 4, MEM32(g_esp) = page;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_00037B80_gen();
+    g_esp = s_esp, g_eax = s_eax, g_ebx = s_ebx, g_ecx = s_ecx, g_edx = s_edx, g_esi = s_esi, g_edi = s_edi,
+    g_ebp = s_ebp;
 }
 
 extern void sub_00163AF0_gen(void);
@@ -247,8 +338,10 @@ void sub_0001D500(void)
 #define RETICLE_TURN 0x0032036Cu
 
 extern void sub_00012EB0_gen(void);
+extern int hpps_camera_hold_swing(void);
 void sub_00012EB0(void)
 {
+    if (hpps_camera_hold_swing()) return;
     static LARGE_INTEGER freq, t0;
     static uint32_t site_ret[2], ctr0;
     static unsigned calls[2], turned[2], why[4];

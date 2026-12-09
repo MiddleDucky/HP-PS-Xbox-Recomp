@@ -12,6 +12,7 @@
 #include <iterator>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -239,8 +240,7 @@ const Row kPost[] = {
 };
 
 const Row kAudio[] = {
-    {"Speakers *", [](const Settings& s) { return std::string(s.speakers == 6 ? "5.1 (upmixed stereo)" : "Stereo"); },
-     [](Settings& s, int) { s.speakers = s.speakers == 6 ? 2 : 6; }},
+    {"Speakers", [](const Settings&) { return std::string("Stereo"); }, [](Settings&, int) {}},
 };
 
 #define PERCENT_ROW(label, field, lo, hi, by)                                         \
@@ -257,6 +257,12 @@ const Row kControls[] = {
          return std::string(k[std::min(s.button_prompts, 2u)]);
      },
      [](Settings& s, int d) { s.button_prompts = uint32_t(Wrap(int(std::min(s.button_prompts, 2u)), d, 3)); }},
+    {"Controller buttons",
+     [](const Settings& s) {
+         static const char* const k[] = {"Original Xbox", "Xbox One / Series", "PlayStation", "Switch"};
+         return std::string(k[std::min(s.pad_icons, 3u)]);
+     },
+     [](Settings& s, int d) { s.pad_icons = uint32_t(Wrap(int(std::min(s.pad_icons, 3u)), d, 4)); }},
     PERCENT_ROW("Mouse sensitivity", mouse_sensitivity, 1, 100, 1),
     ON_OFF_ROW("Invert mouse Y", mouse_invert_y),
     {"Movement keys",
@@ -274,6 +280,12 @@ const Row kControls[] = {
     PERCENT_ROW("Controller camera speed", stick_camera_speed, 100, 400, 10),
     ON_OFF_ROW("Invert camera X", invert_x),
     ON_OFF_ROW("Invert camera Y", invert_y),
+    ON_OFF_ROW("Camera swings behind Harry", camera_auto_center),
+    ON_OFF_ROW("Enhanced free look", free_look),
+    ON_OFF_ROW("Mouse in menus", menu_mouse),
+    ON_OFF_ROW("Pointer sound in pause menu", pause_hover_sound),
+    ON_OFF_ROW("Walk - L3 to sprint", walk_sprint),
+    ON_OFF_ROW("Jump on A", jump_button),
     ON_OFF_ROW("Vibration", vibration),
     PERCENT_ROW("Vibration strength", vibration_strength, 0, 100, 5),
 };
@@ -292,15 +304,17 @@ const Row kEnhance[] = {
     ON_OFF_ROW("Bean flavours", bean_names),
     ON_OFF_ROW("Menus fill 16:9", wide_menus),
     ON_OFF_ROW("Enhanced camera (beta)", camera_slide),
-    ON_OFF_ROW("Enhanced free look", free_look),
+    ON_OFF_ROW("Show hints", show_hints),
     {"Skip cutscenes (beta)", [](const Settings& s) { return std::string(s.cutscene_skip ? "Press Start" : "Off"); },
      [](Settings& s, int) { s.cutscene_skip = !s.cutscene_skip; }},
     {"Cutscene bars", [](const Settings& s) { return std::string(s.cutscene_bars ? "Shown" : "Hidden"); },
      [](Settings& s, int) { s.cutscene_bars = !s.cutscene_bars; }},
     ON_OFF_ROW("Skip logo movies", skip_intro),
-    ON_OFF_ROW("Opening cutscene at New Game", intro_on_new_game),
-    ON_OFF_ROW("Jump on A", jump_button),
+    ON_OFF_ROW("Intro cutscene at New Game", intro_on_new_game),
     ON_OFF_ROW("Full-heal Wiggenweld", full_heal_potion),
+    ON_OFF_ROW("Students in full at a distance", full_detail_students),
+    ON_OFF_ROW("Land the broom from higher", broom_land_higher),
+    ON_OFF_ROW("Fast book animations", fast_books),
     {"Lake reflections", [](const Settings& s) { return std::string(s.lake_clean ? "Off" : "As console"); },
      [](Settings& s, int) { s.lake_clean = !s.lake_clean; }},
 };
@@ -351,17 +365,106 @@ extern "C" const char* app_GameOptValue(int page, int row) {
     return text.c_str();
 }
 
+namespace app {
+namespace {
+std::vector<std::string> Choices(int page, int row, const Row& r, const Settings& start, int* cur) {
+    auto has = [](const std::vector<std::string>& v, const std::string& x) {
+        return std::find(v.begin(), v.end(), x) != v.end();
+    };
+    const std::string v0 = r.value(start);
+    std::vector<std::string> seen{v0}, fwd, back;
+    bool wraps = false;
+    for (int dir : {1, -1}) {
+        Settings s = start;
+        for (int i = 0; i < 64; i++) {
+            const std::string prev = r.value(s);
+            r.step(s, dir);
+            const std::string v = r.value(s);
+            if (v == prev) break;
+            if (has(seen, v)) {
+                wraps = wraps || v == v0;
+                break;
+            }
+            (dir > 0 ? fwd : back).push_back(v);
+            seen.push_back(v);
+        }
+    }
+    std::vector<std::string> list(back.rbegin(), back.rend());
+    list.push_back(v0);
+    list.insert(list.end(), fwd.begin(), fwd.end());
+    *cur = int(back.size());
+    if (wraps) {
+        static std::unordered_map<int, std::string> first;
+        auto [it, fresh] = first.emplace(page * 256 + row, list.front());
+        auto at = std::find(list.begin(), list.end(), it->second);
+        if (!fresh && at != list.end()) {
+            const int shift = int(at - list.begin());
+            std::rotate(list.begin(), at, list.end());
+            *cur = (*cur - shift + int(list.size())) % int(list.size());
+        }
+    }
+    return list;
+}
+Settings& Target(int page, const Row& r) {
+    if (!r.held) return Get();
+    if (g_pending_page != page) g_pending = Get(), g_pending_page = page;
+    return g_pending;
+}
+thread_local std::vector<std::string> g_choices;
+}
+}
+
 extern "C" void app_GameOptStep(int page, int row, int dir) {
     const app::Row* r = app::RowAt(page, row);
     if (!r) return;
     std::lock_guard lock(app::UiLock());
-    if (r->held) {
-        if (app::g_pending_page != page) app::g_pending = app::Get(), app::g_pending_page = page;
-        r->step(app::g_pending, dir < 0 ? -1 : 1);
-        return;
+    app::Settings& s = app::Target(page, *r);
+    const int d = dir < 0 ? -1 : 1;
+    const std::string before = r->value(s);
+    r->step(s, d);
+    if (r->value(s) == before) {
+        int cur = 0;
+        const auto list = app::Choices(page, row, *r, s, &cur);
+        if (list.size() > 2 && list.size() <= 16)
+            for (int i = 0; i < 64 && r->value(s) != (d > 0 ? list.front() : list.back()); i++) r->step(s, -d);
     }
-    r->step(app::Get(), dir < 0 ? -1 : 1);
-    app::Changed(r->display);
+    if (!r->held) app::Changed(r->display);
+}
+
+extern "C" int app_GameOptChoices(int page, int row, int* current) {
+    const app::Row* r = app::RowAt(page, row);
+    int cur = 0;
+    app::g_choices.clear();
+    if (r) {
+        std::lock_guard lock(app::UiLock());
+        const app::Settings& s = r->held && app::g_pending_page == page ? app::g_pending : app::Get();
+        app::g_choices = app::Choices(page, row, *r, s, &cur);
+    }
+    if (current) *current = cur;
+    return int(app::g_choices.size());
+}
+extern "C" const char* app_GameOptChoice(int index) {
+    return index >= 0 && size_t(index) < app::g_choices.size() ? app::g_choices[size_t(index)].c_str() : "";
+}
+extern "C" void app_GameOptPick(int page, int row, int index) {
+    const app::Row* r = app::RowAt(page, row);
+    if (!r || index < 0 || size_t(index) >= app::g_choices.size()) return;
+    const std::string want = app::g_choices[size_t(index)];
+    std::lock_guard lock(app::UiLock());
+    app::Settings& live = app::Target(page, *r);
+    for (int d : {1, -1}) {
+        app::Settings s = live;
+        for (int i = 0; i < 64 && r->value(s) != want; i++) {
+            const std::string prev = r->value(s);
+            r->step(s, d);
+            if (r->value(s) == prev) break;
+        }
+        if (r->value(s) == want) {
+            live = s;
+            if (!r->held) app::Changed(r->display);
+            return;
+        }
+    }
 }
 
 extern "C" void app_GameOptLeave(int page) {

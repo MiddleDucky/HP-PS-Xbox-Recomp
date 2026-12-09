@@ -433,6 +433,61 @@ void sub_0014C130(void)
     fprintf(stderr, "\n");
 }
 
+#define kRespawnMarker 0x356D0Cu
+#define kRespawnAtStart 0x33E195u
+#define kDeathState 0x33E224u
+extern int hpps_RespawnFix(void);
+static int marker_of_level(uint32_t m)
+{
+    if (!crab_ptr(m)) return 0;
+    uint32_t n = MEM32(0x356F68u);
+    for (uint32_t i = 0; i < n && i < 150; i++) {
+        uint32_t r = MEM32(0x356D10u + 4 * i);
+        if (crab_ptr(r) && MEM32(r + 0x204) == m) return 1;
+    }
+    const uint32_t k = MEM32(0x32DE24) > 4033 ? 4033 : MEM32(0x32DE24);
+    for (uint32_t i = 0; i < k; i++)
+        if (MEM32(0x329F20 + 4 * i) == m) return 2;
+    return 0;
+}
+static void respawn_report(uint32_t m, int of_level)
+{
+    const char *mn = crab_ptr(m) ? guest_str(MEM32(m + 0x0C)) : 0;
+    fprintf(stderr, "[RESPAWN] marker %08X '%.40s': %s | rooms' markers:", m, mn ? mn : "?",
+            of_level == 1 ? "a room's marker, kept" : of_level == 2 ? "a level object, kept" : "not of this level");
+    uint32_t n = MEM32(0x356F68u), shown = 0;
+    for (uint32_t i = 0; i < n && i < 150 && shown < 24; i++) {
+        uint32_t r = MEM32(0x356D10u + 4 * i), rm = crab_ptr(r) ? MEM32(r + 0x204) : 0;
+        if (!crab_ptr(rm)) continue;
+        const char *rn = guest_str(MEM32(rm + 0x0C));
+        fprintf(stderr, " %s=%.32s", room_name(r), rn ? rn : "?"), shown++;
+    }
+    fprintf(stderr, " (%u rooms)\n", n);
+}
+extern void sub_0009C6C0_gen(void);
+void sub_0009C6C0(void)
+{
+    uint32_t m = MEM32(kRespawnMarker);
+    const int of_level = MEM32(kDeathState) == 1 && !MEM8(kRespawnAtStart) ? marker_of_level(m) : 1;
+    if (MEM32(kDeathState) == 1 && !MEM8(kRespawnAtStart)) {
+        static uint32_t told_m;
+        if (told_m != m) told_m = m, respawn_report(m, of_level);
+    }
+    if (MEM32(kDeathState) != 1 || MEM8(kRespawnAtStart) || !hpps_RespawnFix() || of_level || MEM32(kLevelNow) != 9) {
+        sub_0009C6C0_gen();
+        return;
+    }
+    MEM8(kRespawnAtStart) = 1;
+    sub_0009C6C0_gen();
+    if (MEM8(kRespawnAtStart) == 1) MEM8(kRespawnAtStart) = 0;
+    static uint32_t told;
+    if (told != m) {
+        told = m;
+        fprintf(stderr, "[RESPAWN] the respawn marker %08X is not one of this level's (a save loaded in a room "
+                        "without one): Harry goes back to where the level started\n", m);
+    }
+}
+
 void hpps_CutsceneMarkSeen(void)
 {
     if (!hpps_CutscenePlaying()) return;
@@ -519,6 +574,42 @@ static void call_saved(void (*fn)(void), uint32_t a0, uint32_t a1)
     g_seh_ebp = r[7], g_esp = r[8];
 }
 
+#define kMusicNow  0x2116E8u
+#define kMusicFade 0x2116ECu
+#define kMusicBack 0x2116F4u
+static int g_sting_seen;
+static uint32_t g_sting_music;
+static volatile uint32_t g_sting_end;
+static DWORD g_sting_end_ms;
+extern void sub_0002EF90(void);
+extern void sub_0002F890_gen(void);
+
+void sub_0002F890(void)
+{
+    const uint32_t want = g_sting_end;
+    if (want) {
+        const uint32_t now = MEM32(kMusicNow);
+        if (now != want - 1) {
+            g_sting_end = 0;
+        } else if (MEM32(kMusicBack) == 0xFFFFFFFFu) {
+            g_sting_end = 0;
+        } else if (MEM32(kMusicFade) == 0xFFFFFFFFu && MEM32(0x2116F0u) == 0xFFFFFFFFu) {
+            const uint32_t back = MEM32(kMusicBack);
+            const float fade = 0.5f;
+            uint32_t fbits;
+            memcpy(&fbits, &fade, 4);
+            MEM32(kMusicBack) = 0xFFFFFFFFu;
+            call_saved(sub_0002EF90, back, fbits);
+            g_sting_end = 0;
+            fprintf(stderr, "[SKIP] the skipped scene's music sting (track %u) fades out with it; track %d back\n",
+                    now, (int)back);
+        } else if (GetTickCount() - g_sting_end_ms > 3000) {
+            g_sting_end = 0;
+        }
+    }
+    sub_0002F890_gen();
+}
+
 static int tutorial_level(void)
 {
     static int allow = -1;
@@ -598,7 +689,7 @@ void sub_0018DD83(void)
     }
     if (!speed) base_real = base_game = real, speed = 1;
     if (k != speed) {
-        base_game += (real - base_real) * speed;
+        base_game = k < speed && last ? last : base_game + (real - base_real) * speed;
         base_real = real;
         speed = k;
     }
@@ -611,6 +702,43 @@ void sub_0018DD83(void)
 }
 
 int hpps_ScriptCutPlayersTurn(void) { return g_player_turn != 0; }
+
+static volatile DWORD g_scene_cmd_ms;
+
+static void movie_walk_watch(void)
+{
+    static float last[3], walked;
+    static int have;
+    float ph[3];
+    const uint32_t p = MEM32(0x3565B0);
+    if (!g_movie_skip_ms || (MEM32(kCutState) == 1 && MEM8(kCutOn)) || !crab_ptr(p) || !crab_pos(p, ph)) {
+        have = 0, walked = 0;
+        return;
+    }
+    if (have) {
+        const float dx = ph[0] - last[0], dz = ph[2] - last[2], d = sqrtf(dx * dx + dz * dz);
+        if (d < 60.0f && harry_state() == 0x2) walked += d;
+        if (walked >= 150.0f) {
+            fprintf(stderr, "[SKIP] the player walked Harry %.0f units after the skipped movie: a crawl now is the "
+                    "player's (not skipped)\n", walked);
+            g_movie_skip_ms = 0;
+            have = 0, walked = 0;
+            return;
+        }
+    }
+    memcpy(last, ph, sizeof last);
+    have = 1;
+}
+
+int hpps_CutsceneInputLocked(void)
+{
+    movie_walk_watch();
+    if (MEM32(kCutState) == 1 && MEM8(kCutOn)) return 1;
+    if (g_sskip_on || g_sskip_ask) return 1;
+    if (g_player_turn) return 0;
+    if (GetTickCount() - g_scene_cmd_ms > 2000) return 0;
+    return scene_on() || tail_open();
+}
 
 void hpps_ScriptSkipAsk(void)
 {
@@ -631,10 +759,26 @@ static void overcast_left(void)
     MEM8(ctrl + 0x255C) = 0;
 }
 
+static void director_shots_caught_up(void)
+{
+    const uint32_t n = MEM32(0x003203E0u);
+    if (MEM32(0x0031F5D0u) != 3 || n < 1 || n > 16) return;
+    const float left = MEMF(0x00320438u) + MEMF(0x0032043Cu) - MEMF(0x00356598u);
+    for (uint32_t i = 0; i < n; i++) MEMF(0x0032043Cu + i * 0x34u) = 0.0f;
+    MEMF(0x00320438u) = MEMF(0x00356598u) - 1.0f;
+    fprintf(stderr, "[SKIP] the director camera: %u shot%s, the current one had %.1f s left: over now%s\n", n,
+            n == 1 ? "" : "s", left, n > 1 ? ", on to the last one" : "");
+}
+
 static void sskip_end(const char *why)
 {
     if (!g_sskip_on && !g_sskip_ask) return;
-    if (g_sskip_on) MEM8(kCutsceneFlag) = g_sskip_flag;
+    if (g_sskip_on) {
+        if (MEM8(kCutsceneFlag) == 1) MEM8(kCutsceneFlag) = g_sskip_flag;
+        else if (g_sskip_flag)
+            fprintf(stderr, "[SKIP] the game cleared the cutscene flag during the skip: left cleared (it was %u before)\n",
+                    g_sskip_flag);
+    }
     fprintf(stderr, "[SKIP] script cutscene skip over after %lu ms: %s\n",
             g_sskip_on ? (unsigned long)(GetTickCount() - g_sskip_ms) : 0ul, why);
     if (g_sskip_on && GetTickCount() != g_sskip_ms)
@@ -642,6 +786,12 @@ static void sskip_end(const char *why)
                 (unsigned long)(GetTickCount() - g_sskip_ms),
                 (MEMF(kGameTime) - g_sskip_clock) * 1000.0 / (double)(GetTickCount() - g_sskip_ms));
     if (g_sskip_on) overcast_left();
+    if (g_sskip_on) director_shots_caught_up();
+    if (g_sskip_on && g_sting_seen && MEM32(kMusicNow) != 0xFFFFFFFFu && MEM32(kMusicNow) != g_sting_music) {
+        g_sting_end_ms = GetTickCount();
+        g_sting_end = MEM32(kMusicNow) + 1;
+    }
+    g_sting_seen = 0;
     g_sskip_on = 0;
     InterlockedExchange(&g_sskip_ask, 0);
     g_sskip_tail = (!strcmp(why, "every playercut closed") || !strncmp(why, "Harry given back", 16))
@@ -661,6 +811,43 @@ static int tail_open(void)
 
 static DWORD g_sskip_last_cmd;
 static uint32_t g_sskip_last_ctx;
+
+extern void app_SkipFlags(int *black, int *hush, int *skipping);
+static DWORD WINAPI sound_watch(LPVOID unused)
+{
+    (void)unused;
+    static char last[400], now[400];
+    DWORD said = 0;
+    for (;;) {
+        Sleep(100);
+        int black = 0, hush = 0, skipping = 0;
+        app_SkipFlags(&black, &hush, &skipping);
+        snprintf(now, sizeof now,
+                 "vol music %.3f BC8 %.3f BCC %.3f | cut flag %u%s%s | speech state %u fade %u len %.2f | level %u | "
+                 "ours: skipping %d black %d hush %d script skip %d ask %ld tail %d",
+                 MEMF(0x356BC4u), MEMF(0x356BC8u), MEMF(0x356BCCu), MEM8(kCutsceneFlag),
+                 MEM8(kCutsceneFlag) && g_flag_cut[0] ? " set by " : "", MEM8(kCutsceneFlag) ? g_flag_cut : "",
+                 MEM32(kSpeechState), MEM8(kSpeechFade), MEMF(kSpeechFadeLen), MEM32(kLevelNow), skipping, black, hush,
+                 g_sskip_on, (long)g_sskip_ask, g_sskip_tail != 0);
+        const DWORD t = GetTickCount();
+        const int changed = strcmp(now, last) != 0;
+        if (changed || t - said >= 10000) {
+            fprintf(stderr, "[SOUNDWATCH] %s%s\n", changed ? "" : "(same) ", now);
+            strcpy(last, now);
+            said = t;
+        }
+    }
+    return 0;
+}
+
+void hpps_SoundWatchStart(void)
+{
+    static LONG started;
+    const char *e = getenv("RECOMP_SOUND_WATCH");
+    if ((e && *e == '0') || InterlockedExchange(&started, 1)) return;
+    CloseHandle(CreateThread(NULL, 0, sound_watch, NULL, 0, NULL));
+}
+
 #define kStillMs 2000
 int hpps_ScriptSkipActive(void)
 {
@@ -696,8 +883,19 @@ static int cam_cut(const char *name) { return !strncmp(name, "StartDirectorCam",
 
 static DWORD g_after_skip;
 
+static uint32_t g_speech_ctx;
+static char g_speech_id[48];
+
+static int potions_pickup(uint32_t ctx)
+{
+    return g_speech_ctx == ctx && !strncmp(g_speech_id, "SV1__SNAPE_", 11);
+}
+
+extern int hpps_ShowHints(void);
+static int hint_stops(void) { return hpps_ShowHints(); }
 static void script_skip_command(const char *name, uint32_t ctx)
 {
+    g_scene_cmd_ms = GetTickCount();
     if (g_sskip_on) g_after_skip = GetTickCount();
     else if (g_after_skip) {
         static DWORD last;
@@ -826,8 +1024,9 @@ static void script_skip_command(const char *name, uint32_t ctx)
         fprintf(stderr, "[SKIP] script %08X hands the game of chess to the player: Start is the game's\n", ctx);
     }
     if (!g_sskip_on && !g_sskip_ask && !g_player_turn && in_list(g_scene, ctx) &&
-        (!strcmp(name, "WaitForRemembrall") || !strcmp(name, "WaitForHint") || !strcmp(name, "QuizInventory") ||
-         !strcmp(name, "OpenTaskList") || !strcmp(name, "OpenHintBox") || !strcmp(name, "QuizWizardCard") ||
+        (!strcmp(name, "WaitForRemembrall") || (hint_stops() && !strcmp(name, "WaitForHint")) ||
+         !strcmp(name, "QuizInventory") || !strcmp(name, "OpenTaskList") ||
+         (hint_stops() && !strcmp(name, "OpenHintBox")) || !strcmp(name, "QuizWizardCard") ||
          !strcmp(name, "DisplayNoticeBoardQuest") || !strcmp(name, "CollectInventoryItem"))) {
         g_player_turn = ctx;
         fprintf(stderr, "[SKIP] script %08X waits for the player (%s): not a cutscene to skip until it goes on\n", ctx,
@@ -840,14 +1039,20 @@ static void script_skip_command(const char *name, uint32_t ctx)
             g_sskip_ms = GetTickCount();
             g_sskip_clock = MEMF(kGameTime);
             g_sskip_flag = MEM8(kCutsceneFlag);
+            g_sting_seen = 0, g_sting_music = MEM32(kMusicNow);
             MEM8(kCutsceneFlag) = 1;
             if (MEM32(kSpeechState)) MEM8(kSpeechFade) = 1, MEMF(kSpeechFadeLen) = 1.0f;
         }
         g_sskip_last_cmd = GetTickCount(), g_sskip_last_ctx = ctx;
-        if (!strcmp(name, "WaitForRemembrall") || !strcmp(name, "WaitForHint") || !strcmp(name, "AddTask") ||
-            !strcmp(name, "OpenTaskList") || !strcmp(name, "QuizInventory") || !strcmp(name, "OpenHintBox") ||
+        if (g_sskip_on && !strcmp(name, "PlayOnce")) g_sting_seen = 1;
+        if (!strcmp(name, "CollectInventoryItem") && potions_pickup(ctx))
+            fprintf(stderr, "[SKIP] script %08X CollectInventoryItem after Snape's %s: the skip goes on (potion class)\n",
+                    ctx, g_speech_id);
+        if (!strcmp(name, "WaitForRemembrall") || (hint_stops() && !strcmp(name, "WaitForHint")) ||
+            !strcmp(name, "AddTask") || !strcmp(name, "OpenTaskList") || !strcmp(name, "QuizInventory") ||
+            (hint_stops() && !strcmp(name, "OpenHintBox")) ||
             !strcmp(name, "QuizWizardCard") || !strcmp(name, "DisplayNoticeBoardQuest") ||
-            !strcmp(name, "CollectInventoryItem") || !strcmp(name, "playchesschallenge")) {
+            (!strcmp(name, "CollectInventoryItem") && !potions_pickup(ctx)) || !strcmp(name, "playchesschallenge")) {
             sskip_end(name);
             g_player_turn = ctx;
         }
@@ -1174,6 +1379,261 @@ int hpps_ParentStand(uint32_t set)
     }
     return 0;
 }
+extern int hpps_IdlePupils(void);
+extern void sub_00049740(void);
+static const char *const kIdlePupils[] = {"GC1Floor3CorridorAmbientPupil", "GC2Floor3CorridorAmbientPupil"};
+static void idle_pupils(const char *name, uint32_t ctx, uint32_t argv)
+{
+    if (!hpps_IdlePupils() || strcmp(name, "EnableObject")) return;
+    uint32_t obj = MEM32(argv), pv = MEM32(argv + 8 + 4);
+    if (!crab_ptr(obj) || !arg_ptr_ok(pv) || MEM32(pv) == 0 || MEM32(obj + 0x2C) > 1) return;
+    for (size_t i = 0; i < sizeof kIdlePupils / sizeof *kIdlePupils; i++) {
+        if (!name_is(obj, kIdlePupils[i])) continue;
+        const uint32_t was = MEM32(obj + 0x2C);
+        script_call(sub_00049740, ctx, obj, "", 0, 0);
+        fprintf(stderr, "[ANIM] EnableObject(%s) with no AI (type %u): SetAIIdler run on it (AI type now %u); has:",
+                kIdlePupils[i], was, MEM32(obj + 0x2C));
+        for (uint32_t node = MEM32(obj + 0xA0), c = 0; crab_ptr(node) && c < 16; node = MEM32(node), c++) {
+            uint32_t a = MEM32(node + 8);
+            const char *nm = crab_ptr(a) ? guest_str(a + 0x1C) : 0;
+            if (nm) fprintf(stderr, " '%.20s'", nm);
+        }
+        fprintf(stderr, "\n");
+        return;
+    }
+}
+
+extern int hpps_NightPostPupils(void);
+extern int hpps_Night(void), hpps_HubMounts(void);
+extern void sub_0016AEE0(void), sub_0016B7C0(void), sub_0016AE70(void);
+enum { kSink = 100000 };
+static int sink_object(uint32_t obj)
+{
+    const uint32_t node = MEM32(obj + 0x28);
+    if (!crab_ptr(node)) return 0;
+    const uint32_t s_esp = g_esp, s_eax = g_eax, s_ebx = g_ebx, s_ecx = g_ecx, s_edx = g_edx, s_esi = g_esi,
+                   s_edi = g_edi, s_ebp = g_ebp;
+    const uint32_t m = (g_esp - 512u) & ~15u;
+    g_esp = m - 16;
+    g_esp -= 4, MEM32(g_esp) = m;
+    g_esp -= 4, MEM32(g_esp) = node;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_0016AEE0();
+    g_esp = m - 16;
+    MEMF(m + 0x34) -= (float)kSink;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    g_esp -= 4, MEM32(g_esp) = m;
+    g_esp -= 4, MEM32(g_esp) = node;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_0016B7C0();
+    g_esp = m - 16;
+    g_esp -= 4, MEM32(g_esp) = node;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_0016AE70();
+    g_esp = s_esp, g_eax = s_eax, g_ebx = s_ebx, g_ecx = s_ecx, g_edx = s_edx, g_esi = s_esi, g_edi = s_edi;
+    g_ebp = s_ebp;
+    return 1;
+}
+static const char *const kPostPupils[] = {"GCFloor1CloistersCorridorPupil", "GC1GroundStaircasePupil",
+                                          "GC2GroundStaircasePupil"};
+enum { kPostN = sizeof kPostPupils / sizeof *kPostPupils };
+static int g_post_gen = -1, g_post_scripted[kPostN];
+static DWORD g_post_since;
+static void post_gen_sync(void)
+{
+    const int gen = hpps_HubMounts();
+    if (gen == g_post_gen) return;
+    g_post_gen = gen, g_post_since = GetTickCount();
+    memset(g_post_scripted, 0, sizeof g_post_scripted);
+}
+static void night_post_pupils(const char *name, uint32_t argv)
+{
+    enum { kN = kPostN };
+    static int done_gen = -1;
+    int *const scripted = g_post_scripted;
+    post_gen_sync();
+    const int gen = g_post_gen;
+    const DWORD since = g_post_since;
+    if (!strcmp(name, "EnableObject")) {
+        const uint32_t obj = MEM32(argv), pv = MEM32(argv + 8 + 4);
+        if (crab_ptr(obj) && arg_ptr_ok(pv) && MEM32(pv) != 0)
+            for (int i = 0; i < kN; i++)
+                if (name_is(obj, kPostPupils[i])) scripted[i] = 1;
+    }
+    if (!hpps_NightPostPupils() || !hpps_Night() || done_gen == gen || GetTickCount() - since < 2000) return;
+    done_gen = gen;
+    const uint32_t n = MEM32(0x32DE24) > 4033 ? 4033 : MEM32(0x32DE24);
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t obj = MEM32(0x329F20 + 4 * i);
+        if (!crab_ptr(obj)) continue;
+        for (int k = 0; k < kN; k++) {
+            if (!name_is(obj, kPostPupils[k])) continue;
+            float po[3] = {0, 0, 0};
+            obj_place(obj, po);
+            if (scripted[k]) {
+                fprintf(stderr, "[NIGHT] %s at %.0f %.0f %.0f: switched on by the script (quest hand-in), left as it is\n",
+                        kPostPupils[k], po[0], po[1], po[2]);
+            } else if (po[1] < -kSink / 2) {
+                fprintf(stderr, "[NIGHT] %s: already below the castle\n", kPostPupils[k]);
+            } else if (sink_object(obj)) {
+                fprintf(stderr, "[NIGHT] %s at %.0f %.0f %.0f (%s): at its day post at night, moved below the castle\n",
+                        kPostPupils[k], po[0], po[1], po[2], MEM8(obj + 0x12) & 2 ? "on" : "off");
+            }
+        }
+    }
+}
+
+extern int hpps_CardPrefects(void);
+extern void sub_00025060(void);
+static const char *const kCardFlags[] = {"DADAPrefectChestOpened", "FourthFloorPrefectChestOpened"};
+static uint32_t g_flag_at[2], g_flag_was[2];
+static DWORD g_flags_since;
+static uint32_t attr_ptr(uint32_t obj, const char *an)
+{
+    const uint32_t s_esp = g_esp, s_eax = g_eax, s_ebx = g_ebx, s_ecx = g_ecx, s_edx = g_edx, s_esi = g_esi,
+                   s_edi = g_edi, s_ebp = g_ebp;
+    const uint32_t base = (g_esp - 1024u) & ~15u;
+    size_t n = strlen(an);
+    for (size_t i = 0; i <= n; i++) MEM8(base + (uint32_t)i) = (uint8_t)an[i];
+    g_esp = base;
+    g_esp -= 4, MEM32(g_esp) = base;
+    g_esp -= 4, MEM32(g_esp) = obj;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_00025060();
+    const uint32_t r = g_eax;
+    g_esp = s_esp, g_eax = s_eax, g_ebx = s_ebx, g_ecx = s_ecx, g_edx = s_edx, g_esi = s_esi, g_edi = s_edi;
+    g_ebp = s_ebp;
+    return arg_ptr_ok(r) ? r : 0;
+}
+static void card_flags_restore(const char *why)
+{
+    for (int i = 0; i < 2; i++) {
+        if (!g_flag_at[i]) continue;
+        MEM32(g_flag_at[i]) = g_flag_was[i];
+        fprintf(stderr, "[NIGHT] %s back to its saved value (%s)\n", kCardFlags[i], why);
+        g_flag_at[i] = 0;
+    }
+}
+static void card_prefects(const char *name, uint32_t argv)
+{
+    if (g_flag_at[0] || g_flag_at[1]) {
+        const uint32_t pv = MEM32(argv + 4);
+        if (!strcmp(name, "SpawnScript") && arg_ptr_ok(pv) && guest_str(MEM32(pv)) &&
+            !_stricmp(guest_str(MEM32(pv)), "FillPotionDummyScript"))
+            card_flags_restore("the prefect checks are done");
+        else if (GetTickCount() - g_flags_since > 5000)
+            card_flags_restore("5 s, the checks' end never seen");
+        return;
+    }
+    if (!hpps_CardPrefects() || !hpps_Night() || strcmp(name, "CallScript")) return;
+    const uint32_t obj = MEM32(argv), pv = MEM32(argv + 4);
+    if (!crab_ptr(obj) || !(name_is(obj, "PrefectOutside3") || name_is(obj, "HogwartsExtras.PrefectOutside3")) ||
+        !arg_ptr_ok(pv) || !guest_str(MEM32(pv)) ||
+        _stricmp(guest_str(MEM32(pv)), "SelectSkin"))
+        return;
+    uint32_t at[2] = {0, 0};
+    int tried = 0;
+    const uint32_t n = MEM32(0x32DE24) > 4033 ? 4033 : MEM32(0x32DE24);
+    for (uint32_t i = 0; i < n && !(at[0] && at[1]); i++) {
+        const uint32_t o = MEM32(0x329F20 + 4 * i);
+        if (!crab_ptr(o) || !name_is(o, "HogwartsExtras")) continue;
+        tried++;
+        at[0] = attr_ptr(o, kCardFlags[0]), at[1] = attr_ptr(o, kCardFlags[1]);
+    }
+    if (!(at[0] && at[1])) {
+        fprintf(stderr, "[NIGHT] card prefects: the chest flags not found (%d HogwartsExtras objects), left as it is\n",
+                tried);
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        const uint32_t p = at[i];
+        if (!MEM32(p)) {
+            fprintf(stderr, "[NIGHT] %s is 0 (card not taken): the script patrols them itself\n", kCardFlags[i]);
+            continue;
+        }
+        g_flag_at[i] = p, g_flag_was[i] = MEM32(p);
+        MEM32(p) = 0;
+        fprintf(stderr, "[NIGHT] %s is set (0x%08X, the card taken): reads 0 through the prefect checks, they "
+                "patrol\n", kCardFlags[i], g_flag_was[i]);
+    }
+    g_flags_since = GetTickCount();
+}
+
+extern int hpps_GroundPupil(void);
+extern void sub_0004C740(void);
+extern void sub_00048BB0(void);
+static const char kGroundPupil[] = "GCFloor1CloistersCorridorPupil", kGroundDummy[] = "GC3InnerCourtyardHogwartsDummy",
+                  kGroundPath[] = "GC1InnerCourtyardHogwartsPath";
+static struct {
+    uint32_t obj;
+    DWORD at;
+    int reports;
+} g_gp;
+static void pupil_log(uint32_t obj, const char *when)
+{
+    float p[3] = {0, 0, 0};
+    obj_place(obj, p);
+    fprintf(stderr, "[PUPIL] %s %s: at %.0f %.0f %.0f, AI type %u (%s)\n", kGroundPupil, when, p[0], p[1], p[2],
+            MEM32(obj + 0x2C), MEM8(obj + 0x12) & 2 ? "on" : "off");
+}
+static void position_on(uint32_t ctx, uint32_t obj, uint32_t dummy)
+{
+    const uint32_t s_esp = g_esp, s_eax = g_eax, s_ebx = g_ebx, s_ecx = g_ecx, s_edx = g_edx, s_esi = g_esi,
+                   s_edi = g_edi, s_ebp = g_ebp;
+    const uint32_t argv = ((g_esp - 1024u) & ~15u) + 128;
+    for (uint32_t i = 0; i < 32; i += 4) MEM32(argv + i) = 0;
+    MEM32(argv + 0) = obj, MEM32(argv + 8) = dummy;
+    g_esp = argv - 64;
+    g_esp -= 4, MEM32(g_esp) = argv;
+    g_esp -= 4, MEM32(g_esp) = ctx;
+    g_esp -= 4, MEM32(g_esp) = 0;
+    sub_00048BB0();
+    g_esp = s_esp, g_eax = s_eax, g_ebx = s_ebx, g_ecx = s_ecx, g_edx = s_edx, g_esi = s_esi, g_edi = s_edi;
+    g_ebp = s_ebp;
+}
+static void ground_pupil(const char *name, uint32_t ctx, uint32_t argv)
+{
+    static const DWORD kReport[3] = {1000, 5000, 20000};
+    if (g_gp.obj && g_gp.reports < 3 && GetTickCount() - g_gp.at >= kReport[g_gp.reports]) {
+        char when[32];
+        snprintf(when, sizeof when, "%lu s on her path", (unsigned long)kReport[g_gp.reports] / 1000);
+        if (crab_ptr(g_gp.obj) && name_is(g_gp.obj, kGroundPupil)) pupil_log(g_gp.obj, when);
+        g_gp.reports++;
+    }
+    const int pos = !strcmp(name, "PositionObject"), path = !strcmp(name, "SetAIPathFollower");
+    if (!(pos || path) || !hpps_GroundPupil()) return;
+    const uint32_t obj = MEM32(argv), other = MEM32(argv + 8), pv = MEM32(argv + 8 + 4);
+    if (!crab_ptr(obj) || !name_is(obj, kGroundPupil)) return;
+    if (pos) {
+        if (!crab_ptr(other) || !name_is(other, kGroundDummy)) return;
+        pupil_log(obj, "moved outside by the script");
+        script_call(sub_0004C740, ctx, obj, "", 0, 0);
+        fprintf(stderr, "[PUPIL] SetAIDummy run on her first (AI type now %u), as Day2OutsideAmbientDisable does\n",
+                MEM32(obj + 0x2C));
+        return;
+    }
+    const char *pn = arg_ptr_ok(pv) ? guest_str(MEM32(pv)) : 0;
+    if (!pn || _stricmp(pn, kGroundPath)) return;
+    float p[3] = {0, 0, 0};
+    obj_place(obj, p);
+    pupil_log(obj, "given the courtyard path");
+    if (p[1] > 450.0f) {
+        uint32_t dummy = 0;
+        const uint32_t n = MEM32(0x32DE24) > 4033 ? 4033 : MEM32(0x32DE24);
+        for (uint32_t i = 0; i < n && !dummy; i++) {
+            const uint32_t o = MEM32(0x329F20 + 4 * i);
+            if (crab_ptr(o) && name_is(o, kGroundDummy)) dummy = o;
+        }
+        if (dummy) {
+            position_on(ctx, obj, dummy);
+            pupil_log(obj, "still up there: PositionObject run again");
+        } else {
+            fprintf(stderr, "[PUPIL] %s not found: left as it is\n", kGroundDummy);
+        }
+    }
+    g_gp.obj = obj, g_gp.at = GetTickCount(), g_gp.reports = 0;
+}
+
 static void mirror_idle(const char *name, uint32_t ctx, uint32_t argv)
 {
     enum { kTries = 300 };
@@ -1269,6 +1729,10 @@ void hpps_ScriptCommand(uint32_t entry, uint32_t ctx, uint32_t argv)
     carry_command(name, ctx, argv);
     if (!strcmp(name, "SetAIIdler")) idler_ends_run_loop(ctx, argv);
     mirror_idle(name, ctx, argv);
+    idle_pupils(name, ctx, argv);
+    night_post_pupils(name, argv);
+    card_prefects(name, argv);
+    ground_pupil(name, ctx, argv);
     if (!strcmp(name, "LoadAnim") || !strncmp(name, "PlayNamedAnimation", 18)) {
         uint32_t pv = MEM32(argv + 8 + 4);
         const char *an = arg_ptr_ok(pv) ? guest_str(MEM32(pv)) : 0;
@@ -1301,6 +1765,12 @@ void hpps_ScriptCommand(uint32_t entry, uint32_t ctx, uint32_t argv)
                     MEM32(obj + 0x2C) == 7 ? " (follows path '" : "", MEM32(obj + 0x2C) == 7 && path ? path : "",
                     MEM32(obj + 0x2C) == 7 ? "')" : "");
         }
+    }
+    if (!strcmp(name, "PlaySpeech")) {
+        const uint32_t pv = MEM32(argv + 8 + 4);
+        const char *id = (pv >= 0x00011000u && pv < 0x04000000u) || crab_ptr(pv) ? guest_str(MEM32(pv)) : 0;
+        g_speech_ctx = ctx;
+        snprintf(g_speech_id, sizeof g_speech_id, "%s", id ? id : "");
     }
     script_skip_command(name, ctx);
     if (hpps_DiffCutscene && !strcmp(name, "StartCutScene")) {

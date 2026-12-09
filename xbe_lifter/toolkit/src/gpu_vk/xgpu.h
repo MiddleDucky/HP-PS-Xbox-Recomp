@@ -149,6 +149,11 @@ typedef struct XgpuTexHooks {
 } XgpuTexHooks;
 void xgpu_set_texture_hooks(const XgpuTexHooks *hooks);
 
+void xgpu_texture_pack(const char *load_dir, const char *dump_dir, int load, int dump);
+void xgpu_texture_pack_reload(void);
+uint32_t xgpu_texture_pack_counts(uint32_t *found, uint32_t *dumped);
+#define XGPU_HAS_TEXTURE_PACK 1
+
 void xgpu_per_pixel_lighting(int on, float soften);
 
 void xgpu_refraction_reject(int on);
@@ -202,6 +207,8 @@ void xgpu_present(const XgpuSurface *front, int pillarbox);
 
 void xgpu_set_vsync(int on);
 void xgpu_present_crop(const float *xywh);
+int xgpu_window_to_frame(float wx, float wy, float *fx, float *fy);
+int xgpu_frame_to_window(float fx, float fy, float *wx, float *wy);
 
 int xgpu_read_back(const XgpuSurface *rt, void *dst, uint32_t pitch);
 
@@ -209,6 +216,9 @@ void xgpu_set_scale(float scale);
 void xgpu_set_scale_xy(float scale_x, float scale_y);
 void xgpu_set_aniso(uint32_t aniso);
 void xgpu_set_msaa(uint32_t samples);
+enum { XGPU_DLOG_CALLS = 1, XGPU_DLOG_CHECK = 2 };
+void xgpu_set_debug_log(uint32_t parts, void (*fn)(const char *line));
+#define XGPU_HAS_DEBUG_LOG 1
 #ifdef __cplusplus
 }
 #endif

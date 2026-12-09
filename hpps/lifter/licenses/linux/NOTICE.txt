@@ -25,9 +25,9 @@ Built into the programs (hpps_launcher, hpps, hpps_pal / hpps_ntsc)
 
 Shipped as separate libraries inside the AppImage (copied to bin/lib/)
 ----------------------------------------------------------------------
-  libSDL3.so.0   SDL 3.4.20, Sam Lantinga and contributors
+  libSDL3.so.0   SDL 3.4.22, Sam Lantinga and contributors
                  zlib licence, SDL3-zlib.txt
-                 source: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20
+                 source: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22
 
   ld.so, libc.so.6, libm.so.6, libmvec.so.1, libdl.so.2, libpthread.so.0,
   librt.so.1, libresolv.so.2, libutil.so.1
@@ -43,7 +43,7 @@ Shipped as separate libraries inside the AppImage (copied to bin/lib/)
                  GCC 16.2.1 runtime libraries, Free Software Foundation
                  GNU GPL 3 with the GCC Runtime Library Exception,
                  GPL-3.0.txt and GCC-Runtime-Library-Exception.txt
-                 Unmodified, as built by Arch Linux (gcc 16.2.1+r23+gd564253eb6c8)
+                 Unmodified, as built by Arch Linux (gcc 16.2.1+r501+g4c5507b1d4e9)
                  source: https://gcc.gnu.org/git/  (https://gcc.gnu.org)
 
   OpenAL Soft is not included: the game uses the system's libopenal.so.1.
