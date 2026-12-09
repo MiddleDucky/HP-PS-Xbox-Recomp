@@ -22,10 +22,10 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 This MIT licence covers the port's own code: the game-specific fixes and
-enhancements, the launcher, the settings and F10 pages, and xfront.
+enhancements, the launcher, the settings and F10 pages.
 
 The rest of this release keeps its own licence:
-  - xbe_lifter, the recompiler, runtime and toolkit the game program runs on
+  - xbe_lifter, xfront, the recompiler, runtime and toolkit the game program runs on
     (the CPU and kernel layer, xgpu, xapu, the settings store, the pad
     layer): all rights reserved (xbe_lifter-LICENSE.txt)
   - the third-party libraries, shaders and font listed in NOTICE.txt, each
