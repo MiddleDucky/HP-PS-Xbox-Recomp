@@ -167,7 +167,7 @@ for ed in pal ntsc; do
     cp -a "$APPDIR" "$RD"
     rm -f "$RD/payload/hpps_$other"
     (cd "$RD/payload" && find . -type f ! -name .stamp -exec sha1sum {} + | sort -k2 | sha1sum | cut -c1-40) > "$RD/payload/.stamp"
-    IMG="$OUT/HP-PS (xbox recomp).AppImage"; [ "$ed" = ntsc ] && IMG="$OUT/HP-SS (xbox recomp).AppImage"
+    IMG=$OUT/HPPS-Recomp.AppImage; [ "$ed" = ntsc ] && IMG=$OUT/HPSS-Recomp.AppImage
     if [ -n "$APPIMAGE_RUNTIME" ]; then
         ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$RD" "$IMG"
     else

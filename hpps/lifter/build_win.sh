@@ -117,7 +117,7 @@ for ed in pal ntsc; do
     cp -r "$DIST" "$R"
     other=pal; [ "$ed" = pal ] && other=ntsc
     rm -f "$R/bin/hpps_$other.exe"
-    MAIN="HP-PS (xbox recomp).exe"; [ "$ed" = ntsc ] && MAIN="HP-SS (xbox recomp).exe"
+    MAIN=HPPS-Recomp.exe; [ "$ed" = ntsc ] && MAIN=HPSS-Recomp.exe
     mv "$R/hpps_launcher.exe" "$R/$MAIN"
     ( cd "$R" && rm -f "$OUT/HPPS-lifter-win64-$ED.zip" && python3 -c "
 import os, sys, zipfile
