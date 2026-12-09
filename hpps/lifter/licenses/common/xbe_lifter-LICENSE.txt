@@ -6,7 +6,7 @@ Copyright (c) 2026 MiddleDucky. All rights reserved.
 xbe_lifter is the static recompiler, runtime and toolkit this port runs on:
 the lifter that translates the game's Xbox executable; the runtime built into
 the game program (its CPU support, the Xbox kernel layer, memory, threads,
-devices, logging and crash reports); and the toolkit built in with it (xgpu,
+devices, logging and crash reports); and the toolkit built in with it (xfront, xgpu,
 the Vulkan graphics chip; xapu, the sound chip, with host_audio; the settings
 store; the pad and xapi_pad controller layers).
 
