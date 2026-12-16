@@ -1,4 +1,4 @@
-Harry Potter and the Philosopher's Stone (PAL/NTSC) — Xbox PC Recomp
+**Harry Potter and the Philosopher's Stone (PAL/NTSC) — Xbox PC Recomp**
 
 A native Windows/Linux recompilation port executable of the original Xbox game Harry Potter and the Philosopher's Stone PAL disc, and its NTSC-US release Harry Potter and the Sorcerer's Stone, made by me with my own tools and xbox console.
 
@@ -12,11 +12,12 @@ Credits and licences
 
 The port is my own work using my xbox and tools I've built like xbe lifter, apu_oracle and xrec, apart from:
 
-    The game: code translated from the original executable belongs to its rights holders. No game files included. Not affiliated with Microsoft, Warner Bros. or EA.
-    Libraries: Dear ImGui, RmlUi, SMAA, AMD FSR 1, Vulkan headers (MIT); FreeType (FTL); SDL 3 (zlib); OpenAL Soft and glibc (LGPL 2.1+); GCC/MinGW runtimes; Magic School One font.
+**The game:** code translated from the original executable belongs to its rights holders. No game files included. Not affiliated with Microsoft, Warner Bros. or EA.
+Libraries: Dear ImGui, RmlUi, SMAA, AMD FSR 1, Vulkan headers (MIT); FreeType (FTL); SDL 3 (zlib); OpenAL Soft and glibc (LGPL 2.1+); GCC/MinGW runtimes; Magic School One font.
 
 Full licence texts are in each release's licenses/ folder.
-Thanks
+
+**Thanks**
 
 To my beloved Xbox, which kept me company all these years and helped me build this port from the ground up.
 
@@ -26,4 +27,5 @@ Harry Potter and all related names and artwork are trademarks of and © Warner B
 
 This project has been aided by Claude Code.
 
-Please note: This is not by any means completed work. I'm still actively working on this and do appreciate any feedback that will make this project better. As such, while the games are playing from start to finish with no crashes (hopefully) some issues may arise (missing lighting, 4:3 buttons instead of 16:9 etc.). If you do notice something that doesn't look right, please raise it as an issue and I'll be more than happy to fix it.
+**Please note: This is not by any means completed work. I'm still actively working on this and do appreciate any feedback that will make this project better. As such, while the games are playing from start to finish with no crashes (hopefully) some issues may arise (missing lighting, 4:3 buttons instead of 16:9 etc.). If you do notice something that doesn't look right, please raise it as an issue and I'll be more than happy to fix it.
+**
