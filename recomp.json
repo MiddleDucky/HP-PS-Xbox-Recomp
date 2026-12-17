@@ -1,0 +1,24 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Harry Potter and the Philosopher's Stone",
+  "system": "Xbox",
+  "type": "recomp",
+  "original": [
+    { "region": "Europe", "revision": "2", "sha1": "6014a9e92f821416ecdb35020fb9987eaed3a17a" },
+    { "region": "USA", "revision": "4", "sha1": "f6cb092f31d93a36ec4bb984b88edc8a18432a66" }
+  ],
+  "project": "HP: Philosopher's Stone Xbox Recomp",
+  "status": "released",
+  "targets": ["Windows", "Linux", "Steam Deck"],
+  "toolchain": "xbe_lifter",
+  "approach": "Static recompilation of the XBE to native code, Vulkan renderer, the game's own DirectSound on a recompiled Xbox APU",
+  "maintainers": [{ "name": "MiddleDucky", "link": "https://github.com/MiddleDucky" }],
+  "links": [
+    { "label": "Releases", "url": "https://github.com/MiddleDucky/HP-PS-Xbox-Recomp/releases" },
+    { "label": "Issues", "url": "https://github.com/MiddleDucky/HP-PS-Xbox-Recomp/issues" }
+  ],
+  "help": ["Play-testing and bug reports"],
+  "tags": ["harry-potter", "ea", "pal", "ntsc"],
+  "notes": "Plays start to finish from the PAL disc or the NTSC-US release (Harry Potter and the Sorcerer's Stone). Prebuilt releases for Windows and Linux (AppImage). Up to 4K with MSAA/SMAA/FSR 1, true 16:9, unlocked frame rate, keyboard and mouse, controller remapping, fixes for original-game bugs. No game content included: needs your own disc's default.xbe.",
+  "x-title-id": "45410037"
+}
