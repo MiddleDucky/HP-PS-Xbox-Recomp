@@ -1,5 +1,7 @@
 **Harry Potter and the Philosopher's Stone (PAL/NTSC) — Xbox PC Recomp**
 
+<a href="https://recomplauncher.com/game/hp-ps-xbox-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native Windows/Linux recompilation port executable of the original Xbox game Harry Potter and the Philosopher's Stone PAL disc, and its NTSC-US release Harry Potter and the Sorcerer's Stone, made by me with my own tools and xbox console.
 
 Features beyond the original: resolutions up to 4K with MSAA/SMAA and anisotropic filtering, FSR, true 16:9 (widened 3D, 2D kept in shape), windowed/borderless/fullscreen, keyboard and mouse with rebinding, controller remapping, deadzones and vibration strength, keyboard button prompts, a free camera with sliding, colour-blind correction filters, a 30/60 fps cap or unlocked frame rate, and "PC Settings" and "Quit To Desktop" in the game's menus. On top of that, a lot of QoL improvements are added and original game bugs are fixed to enhance the experience of the game.

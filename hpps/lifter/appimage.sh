@@ -83,14 +83,20 @@ cat > "$APPDIR/AppRun" <<'EOF'
 set -e
 SELF=$(dirname "$(readlink -f "$0")")
 DIR=$(dirname "${APPIMAGE:-$SELF}")
+[ -n "$RECOMPLAUNCHER_DATA" ] && DIR=$RECOMPLAUNCHER_DATA
 [ -n "$HPPS_DIR" ] && DIR=$HPPS_DIR
 BIN=$DIR/bin
-if [ ! -f "$DIR/game/default.xbe" ] && [ ! -f "$DIR/default.xbe" ]; then
-    msg="No game/default.xbe in $DIR. Put the game's files in a folder called game beside the AppImage."
-    echo "$msg" >&2
-    command -v zenity >/dev/null && zenity --error --text="$msg" 2>/dev/null || true
-    exit 1
-fi
+case " $* " in
+*" --prepare "* | *" --game"*) ;;
+*)
+    if [ ! -f "$DIR/game/default.xbe" ] && [ ! -f "$DIR/default.xbe" ]; then
+        msg="No game/default.xbe in $DIR. Put the game's files in a folder called game beside the AppImage."
+        echo "$msg" >&2
+        command -v zenity >/dev/null && zenity --error --text="$msg" 2>/dev/null || true
+        exit 1
+    fi
+    ;;
+esac
 mkdir -p "$BIN"
 if [ -f "$DIR/.hpps-stamp" ] && [ ! -d "$DIR/obj" ]; then
     for n in hpps.toml debug.env game_check.txt shadercache logs; do
@@ -159,6 +165,7 @@ if [ -z "$TOOL" ]; then
 fi
 rm -f "$OUT/HPPS-x86_64.AppImage" "$OUT/HPSS-Recomp.AppImage"
 rm -rf "$OUT/appimage/HPPS-PAL.AppDir" "$OUT/appimage/HPPS-NTSC.AppDir"
+cp -f "$HERE/recomplauncher.json" "$APPDIR/recomplauncher.json"
 IMG=$OUT/HPPS-Recomp.AppImage
 if [ -n "$APPIMAGE_RUNTIME" ]; then
     ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$IMG"
@@ -171,6 +178,7 @@ rm -rf "$R"
 mkdir -p "$R/game"
 cp "$IMG" "$R/"
 cp -r "$APPDIR/licenses" "$R/licenses"
+cp -f "$HERE/recomplauncher.json" "$R/recomplauncher.json"
 ZIP=$OUT/HPPS_${HPPS_VERSION:-0.0.0}_X86_64_LINUX_APPIMAGE.zip
 ( cd "$R" && rm -f "$ZIP" && python3 -c "
 import os, sys, zipfile

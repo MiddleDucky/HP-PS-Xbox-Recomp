@@ -115,6 +115,7 @@ R=$OUT/dist-release
 rm -rf "$R"
 cp -r "$DIST" "$R"
 mv "$R/hpps_launcher.exe" "$R/HPPS-Recomp.exe"
+cp -f "$HERE/recomplauncher.json" "$R/recomplauncher.json"
 ZIP=$OUT/HPPS-${VERSION}_win64.zip
 ( cd "$R" && rm -f "$ZIP" && python3 -c "
 import os, sys, zipfile
