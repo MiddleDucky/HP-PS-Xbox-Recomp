@@ -1,24 +1,27 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Harry Potter and the Sorcerer's Stone (Xbox Recomp)",
+  "name": "Harry Potter and the Philosopher's Stone (Xbox Recomp)",
   "repo": "MiddleDucky/HP-PS-Xbox-Recomp",
   "inputs": [
     {
       "id": "game",
-      "label": "Your NTSC-US (USA) Xbox copy of Harry Potter and the Sorcerer's Stone: its disc image (.iso), or the folder with its default.xbe.",
-      "help": "This download plays the NTSC-US disc. For the PAL release (Harry Potter and the Philosopher's Stone), install the PAL download.",
+      "label": "Your Xbox copy of Harry Potter and the Philosopher's Stone (PAL, Europe) or Harry Potter and the Sorcerer's Stone (NTSC-US, USA): its disc image (.iso), or the folder with its default.xbe.",
+      "help": "Both editions play from this download: the game runs the one of your disc.",
       "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }, { "type": "folder" }],
       "check": { "file": "default.xbe", "xdvdfs": "default.xbe" },
-      "dumps": [{ "name": "USA", "size": 7825162240, "crc32": "40357a58" }]
+      "dumps": [
+        { "name": "Europe", "size": 7825162240, "crc32": "b8ac4a97" },
+        { "name": "USA", "size": 7825162240, "crc32": "40357a58" }
+      ]
     }
   ],
   "start": {
-    "program": ["HPSS-Recomp.exe", "HPSS-Recomp.AppImage"],
+    "program": ["HPPS-Recomp.exe", "HPPS-Recomp.AppImage"],
     "args": ["--game={data}/game"]
   },
   "prepare": {
-    "program": ["HPSS-Recomp.exe", "HPSS-Recomp.AppImage"],
+    "program": ["HPPS-Recomp.exe", "HPPS-Recomp.AppImage"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Unpacking and checking the game files",
     "done": ["{data}/game/hpps_prepared.txt"],
@@ -127,16 +130,6 @@
         { "label": "Performance (2x)", "set": { "fsr": "4" } }
       ],
       "defaults": { "fsr": "0" }
-    },
-    {
-      "id": "language",
-      "label": "Language",
-      "group": "Game",
-      "choices": [
-        { "label": "English", "set": { "language": "'english'" } },
-        { "label": "Español", "set": { "language": "'spanish'" } }
-      ],
-      "defaults": { "language": "'english'" }
     },
     {
       "id": "skip_intro",
