@@ -165,6 +165,7 @@ if [ -z "$TOOL" ]; then
 fi
 rm -f "$OUT/HPPS-x86_64.AppImage" "$OUT/HPSS-Recomp.AppImage"
 rm -rf "$OUT/appimage/HPPS-PAL.AppDir" "$OUT/appimage/HPPS-NTSC.AppDir"
+cp -f "$HERE/recomplauncher.json" "$APPDIR/recomplauncher.json"
 IMG=$OUT/HPPS-Recomp.AppImage
 if [ -n "$APPIMAGE_RUNTIME" ]; then
     ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$IMG"
@@ -177,6 +178,7 @@ rm -rf "$R"
 mkdir -p "$R/game"
 cp "$IMG" "$R/"
 cp -r "$APPDIR/licenses" "$R/licenses"
+cp -f "$HERE/recomplauncher.json" "$R/recomplauncher.json"
 ZIP=$OUT/HPPS_${HPPS_VERSION:-0.0.0}_X86_64_LINUX_APPIMAGE.zip
 ( cd "$R" && rm -f "$ZIP" && python3 -c "
 import os, sys, zipfile
