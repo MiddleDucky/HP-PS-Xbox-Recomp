@@ -119,6 +119,7 @@ for ed in pal ntsc; do
     rm -f "$R/bin/hpps_$other.exe"
     MAIN=HPPS-Recomp.exe; [ "$ed" = ntsc ] && MAIN=HPSS-Recomp.exe
     mv "$R/hpps_launcher.exe" "$R/$MAIN"
+    cp -f "$HERE/recomplauncher-$ed.json" "$R/recomplauncher.json"
     ( cd "$R" && rm -f "$OUT/HPPS-lifter-win64-$ED.zip" && python3 -c "
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

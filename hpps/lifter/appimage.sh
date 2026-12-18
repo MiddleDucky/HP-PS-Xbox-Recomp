@@ -172,6 +172,7 @@ for ed in pal ntsc; do
     rm -rf "$RD"
     cp -a "$APPDIR" "$RD"
     rm -f "$RD/payload/hpps_$other"
+    cp -f "$HERE/recomplauncher-$ed.json" "$RD/recomplauncher.json"
     (cd "$RD/payload" && find . -type f ! -name .stamp -exec sha1sum {} + | sort -k2 | sha1sum | cut -c1-40) > "$RD/payload/.stamp"
     IMG=$OUT/HPPS-Recomp.AppImage; [ "$ed" = ntsc ] && IMG=$OUT/HPSS-Recomp.AppImage
     if [ -n "$APPIMAGE_RUNTIME" ]; then
