@@ -83,14 +83,20 @@ cat > "$APPDIR/AppRun" <<'EOF'
 set -e
 SELF=$(dirname "$(readlink -f "$0")")
 DIR=$(dirname "${APPIMAGE:-$SELF}")
+[ -n "$RECOMPLAUNCHER_DATA" ] && DIR=$RECOMPLAUNCHER_DATA
 [ -n "$HPPS_DIR" ] && DIR=$HPPS_DIR
 BIN=$DIR/bin
-if [ ! -f "$DIR/game/default.xbe" ] && [ ! -f "$DIR/default.xbe" ]; then
-    msg="No game/default.xbe in $DIR. Put the game's files in a folder called game beside the AppImage."
-    echo "$msg" >&2
-    command -v zenity >/dev/null && zenity --error --text="$msg" 2>/dev/null || true
-    exit 1
-fi
+case " $* " in
+*" --prepare "* | *" --game"*) ;;
+*)
+    if [ ! -f "$DIR/game/default.xbe" ] && [ ! -f "$DIR/default.xbe" ]; then
+        msg="No game/default.xbe in $DIR. Put the game's files in a folder called game beside the AppImage."
+        echo "$msg" >&2
+        command -v zenity >/dev/null && zenity --error --text="$msg" 2>/dev/null || true
+        exit 1
+    fi
+    ;;
+esac
 mkdir -p "$BIN"
 if [ -f "$DIR/.hpps-stamp" ] && [ ! -d "$DIR/obj" ]; then
     for n in hpps.toml debug.env game_check.txt shadercache logs; do
