@@ -7,7 +7,7 @@ Features beyond the original: resolutions up to 4K with MSAA/SMAA and anisotropi
 This repository contains no game content. To play or build it you need the files from your own copy of the Xbox disc. The build regenerates the recompiled code from your default.xbe.
 Building & Playing
 
-Download the executables from the releases or download the repository, build the executables and put your disc's files or the .xiso in a game folder beside the executable and start hpps_launcher.exe or HPPS-***-x86_64.AppImage. Requirements, controls and every option are in building.md.
+Download the executables from the releases or download the repository, build the executables and put your disc's files or the .xiso in a game folder beside the executable and start HPPS-Recomp.exe or HPPS-Recomp.AppImage. There is one download for Windows and one for Linux, and each plays both the PAL and the NTSC-US disc. Requirements, controls and every option are in building.md.
 Credits and licences
 
 The port is my own work using my xbox and tools I've built like xbe lifter, apu_oracle and xrec, apart from:

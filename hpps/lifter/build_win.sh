@@ -108,22 +108,18 @@ done
 rm -rf "$DIST/licenses"
 mkdir -p "$DIST/licenses"
 cp -f "$HERE"/licenses/common/* "$HERE"/licenses/win/* "$DIST/licenses/"
-rm -f "$OUT/HPPS-lifter-win64.zip"
-for ed in pal ntsc; do
-    [ -f "$DIST/bin/hpps_$ed.exe" ] || continue
-    ED=$(echo "$ed" | tr a-z A-Z)
-    R=$OUT/dist-$ed
-    rm -rf "$R"
-    cp -r "$DIST" "$R"
-    other=pal; [ "$ed" = pal ] && other=ntsc
-    rm -f "$R/bin/hpps_$other.exe"
-    MAIN=HPPS-Recomp.exe; [ "$ed" = ntsc ] && MAIN=HPSS-Recomp.exe
-    mv "$R/hpps_launcher.exe" "$R/$MAIN"
-    ( cd "$R" && rm -f "$OUT/HPPS-lifter-win64-$ED.zip" && python3 -c "
+rm -f "$OUT/HPPS-lifter-win64.zip" "$OUT"/HPPS-lifter-win64-*.zip
+EDS=
+for ed in pal ntsc; do [ -f "$DIST/bin/hpps_$ed.exe" ] && EDS="$EDS hpps_$ed.exe"; done
+R=$OUT/dist-release
+rm -rf "$R"
+cp -r "$DIST" "$R"
+mv "$R/hpps_launcher.exe" "$R/HPPS-Recomp.exe"
+ZIP=$OUT/HPPS-${VERSION}_win64.zip
+( cd "$R" && rm -f "$ZIP" && python3 -c "
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for root, _, files in os.walk('.'):
         for f in files: z.write(os.path.join(root, f))
-" "$OUT/HPPS-lifter-win64-$ED.zip" )
-    echo "built $OUT/HPPS-lifter-win64-$ED.zip ($ED: $MAIN, bin/: hpps.exe, hpps_$ed.exe, DLLs, shader lists)"
-done
+" "$ZIP" )
+echo "built $ZIP (HPPS-Recomp.exe, bin/: hpps.exe,$EDS, DLLs, shader lists; hpps.exe runs the edition of the disc)"
