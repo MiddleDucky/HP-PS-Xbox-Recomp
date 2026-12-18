@@ -163,22 +163,26 @@ if [ -z "$TOOL" ]; then
     echo "appimagetool not found: install it (or set APPIMAGETOOL=...) and run this again to make the AppImage"
     exit 2
 fi
-rm -f "$OUT/HPPS-x86_64.AppImage"
-for ed in pal ntsc; do
-    [ -f "$APPDIR/payload/hpps_$ed" ] || continue
-    ED=$(echo "$ed" | tr a-z A-Z)
-    other=pal; [ "$ed" = pal ] && other=ntsc
-    RD=$OUT/appimage/HPPS-$ED.AppDir
-    rm -rf "$RD"
-    cp -a "$APPDIR" "$RD"
-    rm -f "$RD/payload/hpps_$other"
-    cp -f "$HERE/recomplauncher-$ed.json" "$RD/recomplauncher.json"
-    (cd "$RD/payload" && find . -type f ! -name .stamp -exec sha1sum {} + | sort -k2 | sha1sum | cut -c1-40) > "$RD/payload/.stamp"
-    IMG=$OUT/HPPS-Recomp.AppImage; [ "$ed" = ntsc ] && IMG=$OUT/HPSS-Recomp.AppImage
-    if [ -n "$APPIMAGE_RUNTIME" ]; then
-        ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$RD" "$IMG"
-    else
-        ARCH=x86_64 "$TOOL" --no-appstream "$RD" "$IMG"
-    fi
-    echo "AppImage: $IMG ($ED)"
-done
+rm -f "$OUT/HPPS-x86_64.AppImage" "$OUT/HPSS-Recomp.AppImage"
+rm -rf "$OUT/appimage/HPPS-PAL.AppDir" "$OUT/appimage/HPPS-NTSC.AppDir"
+IMG=$OUT/HPPS-Recomp.AppImage
+if [ -n "$APPIMAGE_RUNTIME" ]; then
+    ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$IMG"
+else
+    ARCH=x86_64 "$TOOL" --no-appstream "$APPDIR" "$IMG"
+fi
+echo "AppImage: $IMG (every edition built; hpps runs the edition of the disc)"
+R=$OUT/appimage/release
+rm -rf "$R"
+mkdir -p "$R/game"
+cp "$IMG" "$R/"
+cp -r "$APPDIR/licenses" "$R/licenses"
+ZIP=$OUT/HPPS_${HPPS_VERSION:-0.0.0}_X86_64_LINUX_APPIMAGE.zip
+( cd "$R" && rm -f "$ZIP" && python3 -c "
+import os, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for root, dirs, files in os.walk('.'):
+        for d in dirs: z.write(os.path.join(root, d))
+        for f in files: z.write(os.path.join(root, f))
+" "$ZIP" )
+echo "built $ZIP (HPPS-Recomp.AppImage, game/, licenses/)"

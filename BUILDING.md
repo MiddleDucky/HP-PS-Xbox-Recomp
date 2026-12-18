@@ -31,9 +31,9 @@ No Rust needed: the lifter is prebuilt (it runs on Linux kernels 6.1 and newer).
 From this folder, with your PAL disc's `default.xbe` (and the rest of its files beside it, for playing):
 
 ```
-# Linux: hpps_pal, hpps, hpps_launcher in out-linux/; then the AppImage from them
+# Linux: hpps_pal, hpps, hpps_launcher in out-linux/; then the AppImage and its release zip from them
 LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.11.5 EDITIONS=pal XBE=/path/to/game/default.xbe hpps/lifter/build.sh $PWD/out-linux
-hpps/lifter/appimage.sh $PWD/out-linux
+HPPS_VERSION=0.11.5 hpps/lifter/appimage.sh $PWD/out-linux
 
 # Windows (cross-built on Linux): the zip in out-win/
 LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.11.5 EDITIONS=pal XBE=/path/to/game/default.xbe \
@@ -43,7 +43,8 @@ LIFTER=$PWD/xbe_lifter HPPS_VERSION=0.11.5 EDITIONS=pal XBE=/path/to/game/defaul
 The NTSC-US edition (Sorcerer's Stone) is built from the same sources with its addresses translated:
 `hpps/port/tools/edition/pal2ntsc_map.json` is made from both discs' executables (`pal2ntsc.py map`) and is not
 included, as it is derived from the game. With it in place and `XBE_NTSC=/path/to/ntsc/default.xbe`, leave out
-`EDITIONS=pal` to build both.
+`EDITIONS=pal` to build both: the Windows zip and the AppImage then hold both, and `hpps` runs the one of the disc in
+`game/`.
 
 The prebuilt runtime was compiled against `hpps/port/src/app/app.h` as it is here: a change to the `Settings`
 structure there needs a runtime built to match.
